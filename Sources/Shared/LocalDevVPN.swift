@@ -1,23 +1,7 @@
 import Darwin
 import Foundation
-import UIKit
 
-enum LocalDevVPN {
-    static let appStoreURL = URL(string: "https://apps.apple.com/us/app/localdevvpn/id6755608044")!
-    static let detectURL = URL(string: "localdevvpn://")!
-
-    /// Starts the tunnel, then returns to CatLoc via `catloc://`.
-    static let enableURL = URL(string: "localdevvpn://enable?scheme=catloc")!
-
-    static var isInstalled: Bool {
-        UIApplication.shared.canOpenURL(detectURL)
-    }
-
-    /// True when traffic to the tunnel peer (usually `10.7.0.1`) leaves through a VPN interface.
-    ///
-    /// Current LocalDevVPN puts `10.7.1.1/32` on the utun and only *routes* `10.7.0.1`.
-    /// Looking for `10.7.0.x` on an interface misses that, so the status chip stayed on
-    /// “Connect” while teleport still worked.
+enum ExternalTunnelRoute {
     static var isConnected: Bool {
         let target = TunnelConfig.targetIP
         if let source = udpRouteSourceAddress(for: target),
@@ -28,23 +12,6 @@ enum LocalDevVPN {
         // Older builds assigned `10.7.0.0/24` directly to the utun.
         return tunnelInterfaceAddresses().contains { address in
             address == target || sharesPrivatePrefix(address, target)
-        }
-    }
-
-    static func openInstalled() {
-        UIApplication.shared.open(enableURL)
-    }
-
-    static func openAppStore() {
-        UIApplication.shared.open(appStoreURL)
-    }
-
-    /// Open LocalDevVPN to connect if installed; otherwise App Store.
-    static func openOrInstall() {
-        if isInstalled {
-            openInstalled()
-        } else {
-            openAppStore()
         }
     }
 

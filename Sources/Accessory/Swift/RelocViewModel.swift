@@ -98,7 +98,13 @@ public final class RelocViewModel: ObservableObject {
     // MARK: - Session & Diagnostics
     @Published public var snapshot = SessionSnapshot()
     @Published public var events: [ProtocolEvent] = []
-    @Published public var alertMessage: String?
+    @Published public var alertMessage: String? {
+        didSet {
+            if let alertMessage, alertMessage != oldValue {
+                appendEvent(ProtocolEvent(name: "operation_failed", detail: alertMessage, isError: true))
+            }
+        }
+    }
 
     private var savedPairing: SavedPairing?
     private var mfiSigner: RLMFiSigner?
@@ -106,7 +112,6 @@ public final class RelocViewModel: ObservableObject {
     private var jitterTimer: Timer?
     private var sessionID: UUID?
 
-    var hasMFiIdentity: Bool { mfiSigner != nil }
 
     public init() {
         self.host = store.host
@@ -142,10 +147,7 @@ public final class RelocViewModel: ObservableObject {
             } else {
                 detailText = "{\"event\":\"\(event)\"}"
             }
-            self.events.append(ProtocolEvent(name: event, detail: detailText))
-            if self.events.count > 500 {
-                self.events.removeFirst(self.events.count - 500)
-            }
+            self.appendEvent(ProtocolEvent(name: event, detail: detailText))
         }
 
         reverseGeocode(wgsLocation: targetLocation)
@@ -325,7 +327,7 @@ public final class RelocViewModel: ObservableObject {
               let discovered = store.importDiscoveredPairingInDocuments() else { return nil }
         reloadPairing()
         invalidateDeviceConnection()
-        events.append(ProtocolEvent(name: "pairing_auto_imported", detail: "{\"event\":\"pairing_auto_imported\"}"))
+        appendEvent(ProtocolEvent(name: "pairing_auto_imported", detail: "{\"event\":\"pairing_auto_imported\"}"))
         if case .remotePairing(let data, _) = discovered { return data }
         return nil
     }
@@ -379,7 +381,7 @@ public final class RelocViewModel: ObservableObject {
                 self.discoveredDevicePort = result.port
                 self.connectionVerified = true
                 self.deviceConnectionStatus = "设备身份与回环连接已验证"
-                self.events.append(ProtocolEvent(
+                self.appendEvent(ProtocolEvent(
                     name: "connection_verified",
                     detail: "{\"event\":\"connection_verified\",\"port\":\(result.port),\"service\":\"\(result.carkitService ?? "lockdown")\"}"
                 ))
@@ -387,7 +389,7 @@ public final class RelocViewModel: ObservableObject {
                 self.connectionVerified = false
                 self.connectionCheckFailed = true
                 self.deviceConnectionStatus = error.localizedDescription
-                self.events.append(ProtocolEvent(
+                self.appendEvent(ProtocolEvent(
                     name: "connection_check_failed",
                     detail: "{\"event\":\"connection_check_failed\",\"detail\":\"\(error.localizedDescription)\"}",
                     isError: true
@@ -443,22 +445,19 @@ public final class RelocViewModel: ObservableObject {
         )
 
         keepAlive.start(useSilentAudio: backgroundKeepAliveEnabled)
-        coreLocation.requestAndStart()
 
         let id = UUID()
         sessionID = id
         snapshot = SessionSnapshot()
         snapshot.isRunning = true
         snapshot.mode = mode
+        appendEvent(ProtocolEvent(name: "session_started", detail: mode == .probe ? "开始检测外设" : "开始外设定位"))
         let newSession = AccessoryLocationSession(
             initialLocation: targetLocation,
             onEvent: { [weak self] event in
                 Task { @MainActor in
                     guard let self, self.sessionID == id else { return }
-                    self.events.append(event)
-                    if self.events.count > 500 {
-                        self.events.removeFirst(self.events.count - 500)
-                    }
+                    self.appendEvent(event)
                 }
             },
             onSnapshot: { [weak self] snap in
@@ -468,7 +467,6 @@ public final class RelocViewModel: ObservableObject {
                     if !snap.isRunning {
                         self.stopJitterTimer()
                         self.keepAlive.stop()
-                        self.coreLocation.stop()
                     }
                 }
             },
@@ -490,13 +488,15 @@ public final class RelocViewModel: ObservableObject {
     }
 
     public func stopAndRestore() {
+        if snapshot.isRunning {
+            appendEvent(ProtocolEvent(name: "stopped", detail: "停止外设定位"))
+        }
         stopJitterTimer()
         sessionID = nil
         session?.stop()
         session = nil
         snapshot.isRunning = false
         keepAlive.stop()
-        coreLocation.stop()
         store.saveInterruptedSession(nil)
         interruptedSession = nil
     }
@@ -514,6 +514,13 @@ public final class RelocViewModel: ObservableObject {
         store.removePairingFile()
         reloadPairing()
         invalidateDeviceConnection()
+    }
+
+    private func appendEvent(_ event: ProtocolEvent) {
+        events.append(event)
+        if events.count > 500 {
+            events.removeFirst(events.count - 500)
+        }
     }
 
     public func clearLogs() {

@@ -257,7 +257,7 @@ static OSStatus RLSSLWriteFunc(SSLConnectionRef connection, const void *data, si
     if (sockfd < 0) {
         if (error) {
             NSString *hint = (lastErrno == ETIMEDOUT || lastErrno == EHOSTUNREACH || lastErrno == ENETUNREACH)
-                ? @" (Check that LocalDevVPN / loopback VPN is active)"
+                ? @" (Check that the configured loopback tunnel is active)"
                 : @"";
             *error = RLSockError(RLErrorSocketConnect,
                                  [NSString stringWithFormat:@"Connect to %@:%u failed: %s%@",

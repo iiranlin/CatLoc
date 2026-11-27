@@ -24,7 +24,7 @@ struct CatLocSettings: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("定位模式") {
+                Section("基础配置") {
                     ModeSwitch(selection: mode, select: selectMode)
                         .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                 }
@@ -93,31 +93,30 @@ struct CatLocSettings: View {
                 .disabled(!canChangeConnection || !tunnel.canEditAddress)
             }
 
-            Button {
-                Task { await tunnel.toggle() }
-            } label: {
-                Label(tunnelActionTitle, systemImage: tunnel.kind == .builtIn ? "lock.shield" : "arrow.up.right.square")
+            if tunnel.kind == .builtIn {
+                Button {
+                    Task { await tunnel.toggle() }
+                } label: {
+                    Label(tunnelActionTitle, systemImage: "lock.shield")
+                }
+                .disabled(!canChangeConnection || tunnel.isBusy)
             }
-            .disabled(!canChangeConnection || tunnel.isBusy)
         } header: {
             Text("本机隧道")
         } footer: {
             Text(tunnel.kind == .external
-                 ? "可使用 LocalDevVPN 或已有的外部回环代理。请让代理回环地址与上方设置一致。"
+                 ? "请在 Shadowrocket 或其他支持本机回环的代理中启用隧道，回环地址需与上方一致。"
                  : "首次连接时请允许 iOS 添加 VPN 配置。隧道只处理配置的本机回环地址。")
         }
     }
 
     private var tunnelActionTitle: String {
-        if tunnel.kind == .external {
-            return LocalDevVPN.isInstalled ? "打开 LocalDevVPN" : "获取 LocalDevVPN"
-        }
         return [.invalid, .disconnected].contains(tunnel.internalStatus) ? "连接内置隧道" : "断开内置隧道"
     }
 
     private var pairingSection: some View {
         Section {
-            LabeledContent("虚拟定位", value: pairing.hasPairingFile ? "远程配对已保存" : "尚未配对")
+            LabeledContent("虚拟", value: pairing.hasPairingFile ? "远程配对已保存" : "尚未配对")
             LabeledContent("外设", value: accessory.pairingStatus.isLoaded ? "配对记录已保存" : "尚未配对")
 
             if devicePairing.isRunning || devicePairing.error != nil {
@@ -203,7 +202,6 @@ struct CatLocSettings: View {
 
     private var accessorySection: some View {
         Section("外设定位") {
-            LabeledContent("MFi 认证", value: accessory.hasMFiIdentity ? "凭据已加载" : "凭据不可用")
             LabeledContent("设备服务", value: accessory.deviceConnectionStatus)
             Button("检测设备连接") {
                 accessory.testConnection()
@@ -217,7 +215,6 @@ struct CatLocSettings: View {
 
             Toggle("GCJ-02 地图纠偏", isOn: $accessory.gcj02CorrectionEnabled)
             Toggle("GPS 自然微漂移", isOn: $accessory.microJitterEnabled)
-            Toggle("后台音频保活", isOn: $accessory.backgroundKeepAliveEnabled)
 
             DisclosureGroup("高级选项", isExpanded: $showAdvanced) {
                 Stepper(value: $accessory.intervalSeconds, in: 1...10, step: 0.5) {

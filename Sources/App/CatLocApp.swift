@@ -6,7 +6,7 @@ enum LocationMode: String, CaseIterable, Identifiable {
     case virtual, accessory
 
     var id: Self { self }
-    var title: String { self == .virtual ? "虚拟定位" : "外设" }
+    var title: String { self == .virtual ? "虚拟" : "外设" }
     var icon: String { self == .virtual ? "location.fill" : "antenna.radiowaves.left.and.right" }
     var accent: Color { self == .virtual ? LocusTheme.accent : RelocTheme.accent }
 }
@@ -45,11 +45,12 @@ struct CatLocRoot: View {
     @AppStorage("catloc.locationMode") private var mode = LocationMode.virtual
     @StateObject private var feedback = CatLocFeedback()
     @State private var sheet: Sheet?
+    @State private var selection: SavedPlace?
     @State private var focus: MapFocus?
     @State private var pendingGPX: URL?
 
     private enum Sheet: String, Identifiable {
-        case settings, places, coordinates, diagnostics
+        case settings, places, coordinates
         var id: Self { self }
     }
 
@@ -63,6 +64,7 @@ struct CatLocRoot: View {
             ZStack(alignment: .bottom) {
                 MapHomeView(
                     mode: mode,
+                    selection: $selection,
                     focus: focus,
                     openCoordinates: { sheet = .coordinates }
                 )
@@ -75,9 +77,9 @@ struct CatLocRoot: View {
 
                 LocationControls(
                     mode: mode,
+                    selection: selection,
+                    monitor: accessory.coreLocation,
                     openPlaces: { sheet = .places },
-                    openDiagnostics: { sheet = .diagnostics },
-                    openSettings: { sheet = .settings },
                     stopAccessory: confirmStopAccessory
                 )
                 .padding(.horizontal, 14)
@@ -89,6 +91,7 @@ struct CatLocRoot: View {
         .sheet(item: $sheet) { item in
             sheetContent(item)
                 .catLocAlert(feedback)
+                .environmentObject(feedback)
         }
         .catLocAlert(feedback, enabled: sheet == nil)
         .onChange(of: virtual.lastError) { _, message in
@@ -119,8 +122,12 @@ struct CatLocRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
             tunnel.refreshStatus()
         }
+        .onChange(of: hasActiveLocation, initial: true) { _, isActive in
+            accessory.coreLocation.setBackgroundUpdates(isActive)
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            accessory.coreLocation.requestAndStart()
             await tunnel.loadStatus()
             if mode == .accessory { importDiscoveredPairing() }
             while !Task.isCancelled {
@@ -191,14 +198,12 @@ struct CatLocRoot: View {
                 sheet = nil
             }
         case .coordinates:
-            CoordinatesSheet(mode: mode, initial: mode == .accessory ? accessory.inspectedLocation : virtual.pin.map {
-                TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: 10)
+            CoordinatesSheet(mode: mode, initial: selection.map {
+                TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude ?? 10)
             }) { coordinate, altitude in
                 selectLocation(coordinate, altitude: altitude)
                 sheet = nil
             }
-        case .diagnostics:
-            ProtocolLogsView(viewModel: accessory)
         }
     }
 
@@ -239,15 +244,8 @@ struct CatLocRoot: View {
     }
 
     private func selectLocation(_ coordinate: CLLocationCoordinate2D, name: String? = nil, altitude: Double? = nil) {
-        if mode == .accessory {
-            accessory.selectWGSLocation(
-                TargetLocation(latitude: coordinate.latitude, longitude: coordinate.longitude, altitude: altitude ?? accessory.inspectedLocation.altitude),
-                name: name
-            )
-        } else {
-            virtual.pin = coordinate
-        }
-        focus = MapFocus(coordinate: mode == .accessory ? accessory.toMapCoordinate(coordinate) : coordinate)
+        selection = SavedPlace(name: name ?? "", latitude: coordinate.latitude, longitude: coordinate.longitude, altitude: altitude)
+        focus = MapFocus(coordinate: accessory.toMapCoordinate(coordinate))
     }
 
     private func saveAddress(_ input: String) -> Bool {
@@ -262,7 +260,7 @@ struct CatLocRoot: View {
         do {
             try pairing.installRemotePairing(remotePairing)
         } catch {
-            feedback.show("无法为虚拟定位保存配对记录：\(error.localizedDescription)")
+            feedback.show("无法为虚拟模式保存配对记录：\(error.localizedDescription)")
         }
     }
 
@@ -278,7 +276,7 @@ struct CatLocRoot: View {
             try pairing.installRemotePairing(normalized)
             feedback.show("远程配对文件已导入，两种模式均可使用。")
         } else {
-            feedback.show("外设配对文件已导入。虚拟定位使用 RPPairing 记录。")
+            feedback.show("外设配对文件已导入。虚拟模式使用 RPPairing 记录。")
         }
     }
 

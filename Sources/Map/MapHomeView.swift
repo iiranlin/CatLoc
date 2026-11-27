@@ -8,6 +8,7 @@ struct MapHomeView: View {
     @EnvironmentObject private var feedback: CatLocFeedback
 
     let mode: LocationMode
+    @Binding var selection: SavedPlace?
     let focus: MapFocus?
     let openCoordinates: () -> Void
 
@@ -27,9 +28,6 @@ struct MapHomeView: View {
     @State private var suppressNextMapTap = false
     @State private var dragCoordinate: CLLocationCoordinate2D?
     @State private var searchTask: Task<Void, Never>?
-    /// Set when the pin comes from search / a named place so starring keeps the title.
-    @State private var pinPlaceName: String?
-
     private var mapStyle: MapStyle {
         switch accessory.mapStyle {
         case .hybrid: return .hybrid(elevation: .realistic)
@@ -40,12 +38,11 @@ struct MapHomeView: View {
 
     private var pin: CLLocationCoordinate2D? {
         if let dragCoordinate { return dragCoordinate }
-        if mode == .virtual { return session.pin }
-        return accessory.pendingMapCoordinate ?? (accessory.snapshot.isRunning ? nil : accessory.activeMapCoordinate)
+        return selection.map { accessory.toMapCoordinate($0.coordinate) }
     }
 
     private var activePosition: CLLocationCoordinate2D? {
-        if mode == .virtual { return session.simulated }
+        if mode == .virtual { return session.simulated.map(accessory.toMapCoordinate) }
         return accessory.snapshot.isRunning ? accessory.activeMapCoordinate : nil
     }
 
@@ -61,7 +58,7 @@ struct MapHomeView: View {
                     if let pin {
                         Annotation("", coordinate: pin, anchor: .bottom) {
                             MapDropPin(
-                                selected: pinSelected && (mode == .virtual || accessory.pendingLocation != nil),
+                                selected: pinSelected,
                                 isDragging: isDraggingPin,
                                 onSelect: {
                                     searchFocused = false
@@ -76,11 +73,7 @@ struct MapHomeView: View {
                                 onRemove: {
                                     suppressNextMapTap = true
                                     withAnimation {
-                                        if mode == .virtual {
-                                            session.pin = nil
-                                        } else {
-                                            accessory.clearPendingSelection()
-                                        }
+                                        selection = nil
                                         pinSelected = false
                                     }
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -119,11 +112,11 @@ struct MapHomeView: View {
                         }
                     }
                     if mode == .virtual, routeCoords.count > 1 {
-                        MapPolyline(coordinates: routeCoords)
+                        MapPolyline(coordinates: routeCoords.map(accessory.toMapCoordinate))
                             .stroke(LocusTheme.accent, lineWidth: 5)
                     }
                     if mode == .virtual, drawnPath.count > 1 {
-                        MapPolyline(coordinates: drawnPath)
+                        MapPolyline(coordinates: drawnPath.map(accessory.toMapCoordinate))
                             .stroke(LocusTheme.accentSecondary, style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
                     }
                 }
@@ -142,22 +135,17 @@ struct MapHomeView: View {
         }
         .onAppear {
             session.startLocationUpdates()
-            if mode == .accessory { centerMap(on: accessory.activeMapCoordinate, meters: 1_200) }
         }
         .onChange(of: focus?.id) { _, _ in
             if let focus { centerMap(on: focus.coordinate, meters: 1_200) }
         }
-        .onChange(of: mode) { _, newMode in
+        .onChange(of: mode) { _, _ in
             searchTask?.cancel()
             pinSelected = false
             dragCoordinate = nil
             isDraggingPin = false
             suppressNextMapTap = false
-            if newMode == .accessory {
-                centerMap(on: accessory.activeMapCoordinate, meters: 1_200)
-            } else if let coordinate = session.pin {
-                centerMap(on: coordinate, meters: 1_200)
-            }
+
         }
         .onReceive(NotificationCenter.default.publisher(for: .catLocImportGPX)) { note in
             guard let url = note.object as? URL else { return }
@@ -165,6 +153,7 @@ struct MapHomeView: View {
         }
         .sheet(isPresented: $showRouteSheet) {
             RoutePlannerSheet(
+                selectedCoordinate: selection?.coordinate,
                 start: $routeStart,
                 end: $routeEnd,
                 isRouting: $isRouting,
@@ -185,8 +174,8 @@ struct MapHomeView: View {
 
     private func placePin(at point: CGPoint, proxy: MapProxy) {
         guard let coord = proxy.convert(point, from: .local) else { return }
-        if drawMode {
-            drawnPath.append(coord)
+        if mode == .virtual, drawMode {
+            drawnPath.append(accessory.fromMapCoordinate(coord))
         } else {
             selectMapCoordinate(coord)
         }
@@ -299,12 +288,10 @@ struct MapHomeView: View {
                 }
             }
 
-            if let pin = pin ?? activePosition {
+            if let selection {
                 chromeIconButton("star.circle", title: "收藏当前位置") {
-                    let coordinate = mode == .accessory ? accessory.inspectedLocation.coordinate : pin
-                    let fallback = mode == .accessory ? accessory.selectedPlaceName : pinPlaceName
-                    let name = session.suggestedFavoriteName(for: coordinate, fallback: fallback)
-                    session.addFavorite(name: name, coordinate: coordinate, altitude: mode == .accessory ? accessory.inspectedLocation.altitude : nil)
+                    let name = session.suggestedFavoriteName(for: selection.coordinate, fallback: selection.name)
+                    session.addFavorite(name: name, coordinate: selection.coordinate, altitude: selection.altitude)
                     feedback.show("当前位置已加入收藏。")
                 }
             }
@@ -337,7 +324,7 @@ struct MapHomeView: View {
 
     private func goToCurrentLocation() {
         withAnimation(.easeInOut(duration: 0.3)) {
-            if let coordinate = activePosition ?? session.realCoordinate {
+            if let coordinate = activePosition ?? session.realCoordinate.map(accessory.toMapCoordinate) {
                 centerMap(on: coordinate, meters: 900)
             } else {
                 position = .userLocation(followsHeading: false, fallback: .automatic)
@@ -358,12 +345,8 @@ struct MapHomeView: View {
     }
 
     private func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, name: String? = nil) {
-        if mode == .accessory {
-            accessory.selectLocationFromMap(coordinate, name: name)
-        } else {
-            session.pin = coordinate
-            pinPlaceName = name
-        }
+        let wgs = accessory.fromMapCoordinate(coordinate)
+        selection = SavedPlace(name: name ?? "", latitude: wgs.latitude, longitude: wgs.longitude)
         pinSelected = false
     }
 
@@ -388,7 +371,7 @@ struct MapHomeView: View {
     }
 
     private func buildRoadRoute() {
-        guard let start = routeStart ?? session.simulated ?? session.pin,
+        guard let start = routeStart ?? session.simulated ?? selection?.coordinate,
               let end = routeEnd else {
             feedback.show("请设置路线起点和终点。")
             return
@@ -425,8 +408,8 @@ struct MapHomeView: View {
             let coords = try GPXCodec.parse(url)
             routeCoords = RouteBuilder.sample(coordinates: coords, every: 10)
             if let first = coords.first {
-                session.pin = first
-                position = .region(MKCoordinateRegion(center: first, latitudinalMeters: 2000, longitudinalMeters: 2000))
+                selection = SavedPlace(name: "", latitude: first.latitude, longitude: first.longitude)
+                centerMap(on: accessory.toMapCoordinate(first), meters: 2_000)
             }
         } catch {
             session.lastError = error.localizedDescription

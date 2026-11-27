@@ -70,11 +70,36 @@ enum SpoofStatus: Equatable {
 
 @MainActor
 final class SpoofSession: ObservableObject {
-    @Published var status: SpoofStatus = .idle
+    @Published var status: SpoofStatus = .idle {
+        didSet {
+            guard status != oldValue else { return }
+            switch status {
+            case .idle:
+                if oldValue != .connecting {
+                    recordEvent("停止定位")
+                }
+            case .connecting:
+                recordEvent("正在连接")
+            case .active:
+                recordEvent(oldValue == .reconnecting ? "已恢复定位" : "虚拟定位已启动")
+            case .reconnecting:
+                recordEvent("正在重连")
+            case .dropped:
+                break
+            }
+        }
+    }
+    @Published private(set) var events: [ProtocolEvent] = []
     @Published var pin: CLLocationCoordinate2D?
     @Published var simulated: CLLocationCoordinate2D?
     @Published var travelMode: TravelMode = .walk
-    @Published var lastError: String?
+    @Published var lastError: String? {
+        didSet {
+            if let lastError, lastError != oldValue {
+                recordEvent("虚拟定位失败", detail: lastError, isError: true)
+            }
+        }
+    }
     @Published var isBusy = false
     @Published var joystickActive = false
 
@@ -95,6 +120,13 @@ final class SpoofSession: ObservableObject {
     init() {
         favorites = SavedPlace.load(key: favoritesKey)
         recents = SavedPlace.load(key: recentsKey)
+    }
+
+    private func recordEvent(_ name: String, detail: String = "", isError: Bool = false) {
+        events.append(ProtocolEvent(name: name, detail: detail, isError: isError))
+        if events.count > 3 {
+            events.removeFirst(events.count - 3)
+        }
     }
 
     var isSpoofing: Bool {

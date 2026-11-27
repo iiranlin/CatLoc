@@ -130,11 +130,11 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
             self.service = netService
             netService.publish()
             stepIndex = 1
-            status = "请前往「设置 → 隐私与安全性 → 开发者模式」，在底部选择「与 Reloc 配对」。"
+            status = "请前往「设置 → 隐私与安全性 → 开发者模式」，在底部选择「与 CatLoc 配对」。"
             pip.update(
                 step: 1,
                 headline: "① 设置 → 隐私与安全性 → 开发者模式",
-                subtitle: "滑到底部点击「与 Reloc 配对」，配对码将显示在此处"
+                subtitle: "滑到底部点击「与 CatLoc 配对」，配对码将显示在此处"
             )
 
         case "connected":

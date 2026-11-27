@@ -11,7 +11,7 @@ enum TunnelKind: String, CaseIterable, Identifiable {
 
 @MainActor
 final class TunnelController: ObservableObject {
-    @Published private(set) var kind = TunnelKind(rawValue: UserDefaults.standard.string(forKey: "catloc.tunnelKind") ?? "") ?? .external
+    @Published private(set) var kind = TunnelKind(rawValue: UserDefaults.standard.string(forKey: "catloc.tunnelKind") ?? "") ?? .builtIn
     @Published private(set) var address = TunnelConfig.targetIP
     @Published private(set) var internalStatus: NEVPNStatus = .invalid
     @Published private(set) var externalRoute = false
@@ -93,16 +93,13 @@ final class TunnelController: ObservableObject {
         internalStatus = manager?.connection.status ?? .invalid
         #if !targetEnvironment(simulator)
         let internalTunnelActive = ![NEVPNStatus.invalid, .disconnected].contains(internalStatus)
-        externalRoute = !internalTunnelActive && LocalDevVPN.isConnected
+        externalRoute = !internalTunnelActive && ExternalTunnelRoute.isConnected
         #endif
     }
 
     func toggle() async {
         guard !isBusy else { return }
-        if kind == .external {
-            LocalDevVPN.openOrInstall()
-            return
-        }
+        guard kind == .builtIn else { return }
         #if targetEnvironment(simulator)
         message = "内置隧道需要带有网络扩展签名权限的真实 iPhone。"
         #else

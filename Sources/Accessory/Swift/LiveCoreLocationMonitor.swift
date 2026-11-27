@@ -11,12 +11,12 @@ public struct LiveLocationTelemetry: Equatable, Sendable {
     public let timestamp: Date
 }
 
-/// Lightweight CoreLocation observer used for "fly to current location" and live
-/// inspection of iOS CLLocationSourceInformation flags (isSimulatedBySoftware / isProducedByAccessory).
+/// Streams the system-reported location source for both modes.
 @MainActor
 public final class LiveCoreLocationMonitor: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published public private(set) var latest: LiveLocationTelemetry?
     @Published public private(set) var isMonitoring = false
+    @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
 
     private let manager = CLLocationManager()
 
@@ -24,22 +24,22 @@ public final class LiveCoreLocationMonitor: NSObject, ObservableObject, CLLocati
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        manager.distanceFilter = kCLDistanceFilterNone
         manager.pausesLocationUpdatesAutomatically = false
+        authorizationStatus = manager.authorizationStatus
     }
 
     public func requestAndStart() {
-        if manager.authorizationStatus == .notDetermined {
+        authorizationStatus = manager.authorizationStatus
+        if authorizationStatus == .notDetermined && !isMonitoring {
             manager.requestAlwaysAuthorization()
         }
         manager.startUpdatingLocation()
-        isMonitoring = true
+        if !isMonitoring { isMonitoring = true }
     }
 
-    public func requestOneShot() {
-        if manager.authorizationStatus == .notDetermined {
-            manager.requestWhenInUseAuthorization()
-        }
-        manager.requestLocation()
+    func setBackgroundUpdates(_ enabled: Bool) {
+        manager.allowsBackgroundLocationUpdates = enabled
     }
 
     public func stop() {
@@ -47,8 +47,25 @@ public final class LiveCoreLocationMonitor: NSObject, ObservableObject, CLLocati
         isMonitoring = false
     }
 
+    public nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            let previous = authorizationStatus
+            authorizationStatus = self.manager.authorizationStatus
+            switch authorizationStatus {
+            case .denied, .restricted:
+                latest = nil
+            case .authorizedAlways, .authorizedWhenInUse:
+                if isMonitoring && previous != authorizationStatus {
+                    self.manager.startUpdatingLocation()
+                }
+            default:
+                break
+            }
+        }
+    }
+
     public nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let loc = locations.last else { return }
+        guard let loc = locations.last(where: { $0.horizontalAccuracy >= 0 }) else { return }
         let snap = LiveLocationTelemetry(
             latitude: loc.coordinate.latitude,
             longitude: loc.coordinate.longitude,
@@ -59,7 +76,10 @@ public final class LiveCoreLocationMonitor: NSObject, ObservableObject, CLLocati
             timestamp: loc.timestamp
         )
         Task { @MainActor in
-            self.latest = snap
+            guard isMonitoring,
+                  authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse else { return }
+            if let latest, latest.timestamp > snap.timestamp { return }
+            latest = snap
         }
     }
 

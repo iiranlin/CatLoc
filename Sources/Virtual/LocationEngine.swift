@@ -21,10 +21,10 @@ enum LocationEngineError: LocalizedError {
         case .tunnelCreate: return "无法打开开发者隧道，请确认所选隧道已连接，并先使用 Wi-Fi。"
         case .remoteServer: return "隧道已连接，但设备服务握手失败。"
         case .simulationCreate: return "无法打开系统的开发者定位服务。"
-        case .locationSet: return "发送虚拟定位坐标失败。"
+        case .locationSet: return "发送虚拟模式的坐标失败。"
         case .locationClear: return "恢复系统定位失败。"
         case .notActive: return "当前没有定位会话。"
-        case .requiresDevice: return "虚拟定位需要在真实 iPhone 上运行。"
+        case .requiresDevice: return "虚拟模式需要在真实 iPhone 上运行。"
         }
     }
 

@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct RoutePlannerSheet: View {
+    let selectedCoordinate: CLLocationCoordinate2D?
     @Binding var start: CLLocationCoordinate2D?
     @Binding var end: CLLocationCoordinate2D?
     @Binding var isRouting: Bool
@@ -24,10 +25,10 @@ struct RoutePlannerSheet: View {
             List {
                 Section("道路路线") {
                     Button("使用当前图钉或虚拟位置作为起点") {
-                        start = session.simulated ?? session.pin
+                        start = session.simulated ?? selectedCoordinate
                     }
                     Button("使用当前图钉作为终点") {
-                        end = session.pin
+                        end = selectedCoordinate
                     }
                     LabeledContent("起点") {
                         Text(coordText(start)).font(.caption.monospaced())
