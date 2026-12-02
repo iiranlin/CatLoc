@@ -4,11 +4,14 @@ import SwiftUI
 struct MapHomeView: View {
     @EnvironmentObject private var session: SpoofSession
     @EnvironmentObject private var pairing: PairingStore
+    @EnvironmentObject private var tunnel: TunnelController
     @EnvironmentObject private var accessory: RelocViewModel
     @EnvironmentObject private var feedback: CatLocFeedback
 
     let mode: LocationMode
     @Binding var selection: SavedPlace?
+    @Binding var routeToLoad: SavedRoute?
+    @Binding var importedGPX: URL?
     let focus: MapFocus?
     let openCoordinates: () -> Void
 
@@ -18,11 +21,17 @@ struct MapHomeView: View {
     @FocusState private var searchFocused: Bool
     @State private var routeStart: CLLocationCoordinate2D?
     @State private var routeEnd: CLLocationCoordinate2D?
+    @State private var routeWaypoints: [CLLocationCoordinate2D] = []
     @State private var routeCoords: [CLLocationCoordinate2D] = []
+    @State private var routeMapCoords: [CLLocationCoordinate2D] = []
+    @State private var routeOptions = AccessoryRouteOptions()
+    @State private var routeTask: Task<Void, Never>?
     @State private var isRouting = false
     @State private var showRouteSheet = false
     @State private var drawnPath: [CLLocationCoordinate2D] = []
     @State private var drawMode = false
+    @State private var appendStroke = false
+    @State private var cameraHeading = 0.0
     @State private var pinSelected = false
     @State private var isDraggingPin = false
     @State private var suppressNextMapTap = false
@@ -44,6 +53,10 @@ struct MapHomeView: View {
     private var activePosition: CLLocationCoordinate2D? {
         if mode == .virtual { return session.simulated.map(accessory.toMapCoordinate) }
         return accessory.snapshot.isRunning ? accessory.activeMapCoordinate : nil
+    }
+
+    private var routePath: [CLLocationCoordinate2D] {
+        routeCoords.isEmpty ? drawnPath : routeCoords
     }
 
     var body: some View {
@@ -106,27 +119,44 @@ struct MapHomeView: View {
                         Annotation("定位会话坐标", coordinate: sim) {
                             ZStack {
                                 Circle().fill(mode.accent.opacity(0.25)).frame(width: 44, height: 44)
-                                Circle().fill(mode.accent).frame(width: 14, height: 14)
-                                    .overlay(Circle().stroke(.white, lineWidth: 2))
+                                if mode == .accessory, let location = accessory.movingLocation, location.speedKnots > 0 {
+                                    Image(systemName: "location.north.fill")
+                                        .font(.system(size: 21, weight: .semibold))
+                                        .foregroundStyle(mode.accent)
+                                        .rotationEffect(.degrees(location.courseDegrees - cameraHeading))
+                                } else {
+                                    Circle().fill(mode.accent).frame(width: 14, height: 14)
+                                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                                }
                             }
                         }
                     }
-                    if mode == .virtual, routeCoords.count > 1 {
-                        MapPolyline(coordinates: routeCoords.map(accessory.toMapCoordinate))
-                            .stroke(LocusTheme.accent, lineWidth: 5)
+                    if routeMapCoords.count > 1 {
+                        MapPolyline(coordinates: routeMapCoords)
+                            .stroke(mode.accent, lineWidth: 5)
                     }
-                    if mode == .virtual, drawnPath.count > 1 {
+                    if drawnPath.count > 1 {
                         MapPolyline(coordinates: drawnPath.map(accessory.toMapCoordinate))
-                            .stroke(LocusTheme.accentSecondary, style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
+                            .stroke(mode.accent.opacity(0.7), style: StrokeStyle(lineWidth: 4, dash: [6, 4]))
                     }
                 }
                 .mapStyle(mapStyle)
                 .mapControlVisibility(.hidden)
+                .onMapCameraChange { cameraHeading = $0.camera.heading }
                 .onTapGesture { point in
                     searchFocused = false
                     guard !suppressNextMapTap, !isDraggingPin else { return }
                     pinSelected = false
                     placePin(at: point, proxy: proxy)
+                }
+                .overlay {
+                    if mode == .accessory, drawMode {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 0)
+                                .onChanged { value in draw(at: value.location, proxy: proxy) }
+                                .onEnded { _ in finishStroke() })
+                    }
                 }
             }
             .background(Color(uiColor: .systemBackground))
@@ -139,30 +169,56 @@ struct MapHomeView: View {
         .onChange(of: focus?.id) { _, _ in
             if let focus { centerMap(on: focus.coordinate, meters: 1_200) }
         }
+        .onChange(of: routeToLoad) { _, route in
+            guard let route else { return }
+            loadRoute(route.coordinates)
+            routeOptions = route.options
+            if mode == .accessory { accessory.restoreRoutePace(route) }
+            routeToLoad = nil
+        }
+        .onChange(of: accessory.gcj02CorrectionEnabled) { _, _ in
+            routeMapCoords = routeCoords.map(accessory.toMapCoordinate)
+        }
         .onChange(of: mode) { _, _ in
             searchTask?.cancel()
+            drawMode = false
+            appendStroke = false
+            drawnPath.removeAll()
             pinSelected = false
             dragCoordinate = nil
             isDraggingPin = false
             suppressNextMapTap = false
 
         }
-        .onReceive(NotificationCenter.default.publisher(for: .catLocImportGPX)) { note in
-            guard let url = note.object as? URL else { return }
+        .onChange(of: importedGPX, initial: true) { _, url in
+            guard let url else { return }
             importGPX(url)
+            importedGPX = nil
         }
         .sheet(isPresented: $showRouteSheet) {
             RoutePlannerSheet(
+                mode: mode,
                 selectedCoordinate: selection?.coordinate,
+                currentCoordinate: mode == .virtual ? session.simulated : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil),
                 start: $routeStart,
                 end: $routeEnd,
+                waypoints: $routeWaypoints,
                 isRouting: $isRouting,
+                options: $routeOptions,
+                hasRoute: routePath.count > 1,
+                hasDrawnRoute: drawnPath.count > 1,
                 onBuild: buildRoadRoute,
                 onPlay: playRoute,
                 onImportGPX: importGPX,
                 exportGPX: makeGPX,
+                onSave: { name in
+                    let travel = mode == .accessory ? accessory.travelMode : session.travelMode
+                    session.saveRoute(name: name, coordinates: routePath, options: routeOptions,
+                                      travelMode: travel, paceSeconds: mode == .accessory ? accessory.customPaceSeconds : nil)
+                },
                 onUseDrawn: {
-                    routeCoords = RouteBuilder.sample(coordinates: drawnPath, every: 10)
+                    cancelRouteBuild()
+                    setRoute(RouteBuilder.sample(coordinates: drawnPath, every: 10))
                     drawnPath.removeAll()
                     drawMode = false
                 }
@@ -178,6 +234,39 @@ struct MapHomeView: View {
             drawnPath.append(accessory.fromMapCoordinate(coord))
         } else {
             selectMapCoordinate(coord)
+        }
+    }
+
+    private func draw(at point: CGPoint, proxy: MapProxy) {
+        guard let mapCoordinate = proxy.convert(point, from: .local) else { return }
+        let coordinate = accessory.fromMapCoordinate(mapCoordinate)
+        if let last = drawnPath.last, MotionGeometry.distance(last, coordinate) < 2 { return }
+        drawnPath.append(coordinate)
+    }
+
+    private func finishStroke() {
+        defer {
+            drawMode = false
+            appendStroke = false
+            drawnPath.removeAll()
+        }
+        guard drawnPath.count > 1 else { return }
+        cancelRouteBuild()
+        if appendStroke, let end = routeCoords.last, let first = drawnPath.first, let last = drawnPath.last {
+            let beginDistance = MotionGeometry.distance(end, first)
+            let endDistance = MotionGeometry.distance(end, last)
+            guard min(beginDistance, endDistance) <= 50 else {
+                feedback.show("请从现有路线终点附近开始续画。")
+                return
+            }
+            let extensionPoints = endDistance < beginDistance ? Array(drawnPath.reversed()) : drawnPath
+            setRoute(routeCoords + extensionPoints)
+        } else {
+            if let first = drawnPath.first, let last = drawnPath.last,
+               drawnPath.count > 8, MotionGeometry.distance(first, last) < 12 {
+                drawnPath[drawnPath.count - 1] = first
+            }
+            setRoute(drawnPath)
         }
     }
 
@@ -275,16 +364,32 @@ struct MapHomeView: View {
                 }
             }
             chromeIconButton("number", title: "输入坐标", action: openCoordinates)
-            if mode == .virtual {
-                chromeIconButton("point.topleft.down.to.point.bottomright.curvepath", title: "路线与 GPX") {
-                    showRouteSheet = true
+            chromeIconButton("point.topleft.down.to.point.bottomright.curvepath", title: "路线与 GPX") {
+                showRouteSheet = true
+            }
+            if mode == .accessory, !drawMode, routeCoords.count > 1 {
+                Menu {
+                    Button("绘制新路线", systemImage: "pencil.tip") { drawMode = true }
+                    Button("从终点续画", systemImage: "arrow.forward") {
+                        appendStroke = true
+                        drawMode = true
+                    }
+                } label: {
+                    Image(systemName: "pencil.tip.crop.circle")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
                 }
+                .accessibilityLabel("绘制路线")
+            } else {
                 chromeIconButton(
                     drawMode ? "pencil.tip.crop.circle.badge.minus" : "pencil.tip.crop.circle",
                     title: drawMode ? "取消绘制路线" : "绘制路线"
                 ) {
                     drawMode.toggle()
-                    if !drawMode { drawnPath.removeAll() }
+                    if !drawMode {
+                        drawnPath.removeAll()
+                        appendStroke = false
+                    }
                 }
             }
 
@@ -371,53 +476,97 @@ struct MapHomeView: View {
     }
 
     private func buildRoadRoute() {
-        guard let start = routeStart ?? session.simulated ?? selection?.coordinate,
+        let current = mode == .virtual ? session.simulated : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil)
+        guard let start = routeStart ?? current ?? selection?.coordinate,
               let end = routeEnd else {
             feedback.show("请设置路线起点和终点。")
             return
         }
+        cancelRouteBuild()
+        let points = [start] + (mode == .accessory ? routeWaypoints : []) + [end]
+        let travel = mode == .virtual ? session.travelMode : accessory.travelMode
+        let isAccessory = mode == .accessory
         isRouting = true
-        Task {
+        routeTask = Task {
+            defer {
+                if !Task.isCancelled {
+                    isRouting = false
+                    routeTask = nil
+                }
+            }
             do {
-                let coords = try await RouteBuilder.roadRoute(from: start, to: end, mode: session.travelMode)
-                await MainActor.run {
-                    routeCoords = coords
-                    isRouting = false
+                var coordinates: [CLLocationCoordinate2D] = []
+                for (from, to) in zip(points, points.dropFirst()) {
+                    try Task.checkCancellation()
+                    if isAccessory {
+                        let leg = try await RouteBuilder.roadRoute(
+                            from: accessory.toMapCoordinate(from), to: accessory.toMapCoordinate(to), mode: travel
+                        )
+                        coordinates += leg.map(accessory.fromMapCoordinate)
+                    } else {
+                        coordinates = try await RouteBuilder.roadRoute(from: from, to: to, mode: travel)
+                    }
                 }
+                try Task.checkCancellation()
+                setRoute(coordinates)
             } catch {
-                await MainActor.run {
-                    isRouting = false
-                    session.lastError = error.localizedDescription
-                }
+                if !Task.isCancelled { feedback.show("无法规划路线：\(error.localizedDescription)") }
             }
         }
     }
 
+    private func cancelRouteBuild() {
+        routeTask?.cancel()
+        routeTask = nil
+        isRouting = false
+    }
+
     private func playRoute() {
-        let path = routeCoords.isEmpty ? drawnPath : routeCoords
+        let path = routePath
         guard path.count >= 2 else {
             feedback.show("请先规划、绘制或导入路线。")
             return
         }
         showRouteSheet = false
-        session.followRoute(path, pairing: pairing)
+        if mode == .accessory {
+            accessory.followRoute(path, options: routeOptions)
+        } else {
+            session.followRoute(path, pairing: pairing, tunnel: tunnel)
+        }
     }
 
     private func importGPX(_ url: URL) {
         do {
             let coords = try GPXCodec.parse(url)
-            routeCoords = RouteBuilder.sample(coordinates: coords, every: 10)
-            if let first = coords.first {
-                selection = SavedPlace(name: "", latitude: first.latitude, longitude: first.longitude)
-                centerMap(on: accessory.toMapCoordinate(first), meters: 2_000)
-            }
+            loadRoute(coords)
         } catch {
-            session.lastError = error.localizedDescription
+            feedback.show(error.localizedDescription)
         }
     }
 
+    private func loadRoute(_ coordinates: [CLLocationCoordinate2D]) {
+        cancelRouteBuild()
+        setRoute(coordinates)
+        routeOptions = AccessoryRouteOptions()
+        routeWaypoints.removeAll()
+        drawnPath.removeAll()
+        drawMode = false
+        appendStroke = false
+        if let first = coordinates.first {
+            routeStart = first
+            routeEnd = coordinates.last
+            selection = SavedPlace(name: "", latitude: first.latitude, longitude: first.longitude)
+            centerMap(on: accessory.toMapCoordinate(first), meters: 2_000)
+        }
+    }
+
+    private func setRoute(_ coordinates: [CLLocationCoordinate2D]) {
+        routeCoords = coordinates
+        routeMapCoords = coordinates.map(accessory.toMapCoordinate)
+    }
+
     private func makeGPX() -> GPXDocument? {
-        let path = routeCoords.isEmpty ? drawnPath : routeCoords
+        let path = routePath
         guard !path.isEmpty else {
             feedback.show("当前没有可以导出的路线。")
             return nil

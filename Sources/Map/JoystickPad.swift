@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct JoystickPad: View {
+    var accent = LocusTheme.accent
     var onChange: (CGVector) -> Void
 
     @State private var dragOffset: CGSize = .zero
@@ -13,13 +14,13 @@ struct JoystickPad: View {
                 .locusGlass(.clear, in: Circle())
 
             Circle()
-                .stroke(LocusTheme.accent.opacity(0.4), lineWidth: 2)
+                .stroke(accent.opacity(0.4), lineWidth: 2)
                 .frame(width: radius * 2, height: radius * 2)
 
             Circle()
-                .fill(LocusTheme.accent)
+                .fill(accent)
                 .frame(width: 44, height: 44)
-                .shadow(color: LocusTheme.accent.opacity(0.45), radius: 8)
+                .shadow(color: accent.opacity(0.45), radius: 8)
                 .offset(dragOffset)
                 .gesture(
                     DragGesture(minimumDistance: 0)

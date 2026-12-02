@@ -1,10 +1,11 @@
 import CoreLocation
 import Foundation
 import MapKit
+import NetworkExtension
 import UIKit
 import UserNotifications
 
-enum TravelMode: String, CaseIterable, Identifiable {
+enum TravelMode: String, CaseIterable, Codable, Identifiable {
     case walk, run, cycle, drive
 
     var id: String { rawValue }
@@ -70,6 +71,7 @@ enum SpoofStatus: Equatable {
 
 @MainActor
 final class SpoofSession: ObservableObject {
+    static let shared = SpoofSession()
     @Published var status: SpoofStatus = .idle {
         didSet {
             guard status != oldValue else { return }
@@ -105,6 +107,7 @@ final class SpoofSession: ObservableObject {
 
     @Published var favorites: [SavedPlace] = []
     @Published var recents: [SavedPlace] = []
+    @Published private(set) var savedRoutes: [SavedRoute] = []
 
     private var resendTimer: Timer?
     private var healthTimer: Timer?
@@ -116,10 +119,14 @@ final class SpoofSession: ObservableObject {
 
     private let favoritesKey = "locus.favorites"
     private let recentsKey = "locus.recents"
+    private let savedRoutesKey = "catloc.savedRoutes"
 
     init() {
         favorites = SavedPlace.load(key: favoritesKey)
         recents = SavedPlace.load(key: recentsKey)
+        if let data = UserDefaults.standard.data(forKey: savedRoutesKey) {
+            savedRoutes = (try? JSONDecoder().decode([SavedRoute].self, from: data))?.filter(\.isValid) ?? []
+        }
     }
 
     private func recordEvent(_ name: String, detail: String = "", isError: Bool = false) {
@@ -135,9 +142,10 @@ final class SpoofSession: ObservableObject {
         return false
     }
 
-    func teleport(to coordinate: CLLocationCoordinate2D, pairing: PairingStore) {
-        guard pairing.hasPairingFile else {
-            lastError = "请先在设置中配对或导入远程配对文件。"
+    func teleport(to coordinate: CLLocationCoordinate2D?, pairing: PairingStore, tunnel: TunnelController) {
+        guard requireSetup(pairing: pairing, tunnel: tunnel) else { return }
+        guard let coordinate else {
+            lastError = "请先在地图选点或输入坐标。"
             return
         }
         pin = coordinate
@@ -187,11 +195,8 @@ final class SpoofSession: ObservableObject {
         locationKeeper.start()
     }
 
-    func startJoystick(pairing: PairingStore) {
-        guard pairing.hasPairingFile else {
-            lastError = "请先在设置中配对或导入远程配对文件。"
-            return
-        }
+    func startJoystick(pairing: PairingStore, tunnel: TunnelController) {
+        guard requireSetup(pairing: pairing, tunnel: tunnel) else { return }
         let start = simulated ?? pin ?? locationKeeper.lastKnownCoordinate
         guard let start else {
             lastError = "请先在地图选点或开始定位，再启用摇杆。"
@@ -221,11 +226,8 @@ final class SpoofSession: ObservableObject {
         joystickTimer = nil
     }
 
-    func followRoute(_ coordinates: [CLLocationCoordinate2D], pairing: PairingStore) {
-        guard pairing.hasPairingFile else {
-            lastError = "请先在设置中配对或导入远程配对文件。"
-            return
-        }
+    func followRoute(_ coordinates: [CLLocationCoordinate2D], pairing: PairingStore, tunnel: TunnelController) {
+        guard requireSetup(pairing: pairing, tunnel: tunnel) else { return }
         guard coordinates.count >= 2 else { return }
         routeTask?.cancel()
         stopJoystick()
@@ -269,29 +271,30 @@ final class SpoofSession: ObservableObject {
 
     func addFavorite(name: String, coordinate: CLLocationCoordinate2D, altitude: Double? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let place = SavedPlace(
+        var place = SavedPlace(
             name: trimmed.isEmpty ? Self.coordinateLabel(coordinate) : trimmed,
             latitude: coordinate.latitude,
             longitude: coordinate.longitude,
             altitude: altitude
         )
         // Don't let a generic star overwrite a named favorite for the same spot.
-        if let existing = favorites.first(where: { $0.id == place.id }),
-           Self.isGenericFavoriteName(place.name),
-           !Self.isGenericFavoriteName(existing.name) {
-            return
+        if let existing = favorites.first(where: { $0.id == place.id }) {
+            if Self.isGenericFavoriteName(place.name), !Self.isGenericFavoriteName(existing.name) { return }
+            place.group = existing.group
+            place.note = existing.note
+            place.altitude = place.altitude ?? existing.altitude
         }
         favorites.removeAll { $0.id == place.id }
         favorites.insert(place, at: 0)
         SavedPlace.save(favorites, key: favoritesKey)
     }
 
-    func renameFavorite(_ place: SavedPlace, to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              let index = favorites.firstIndex(where: { $0.id == place.id }) else { return }
-        favorites[index].name = trimmed
+    func updateFavorite(_ updated: SavedPlace, replacing id: SavedPlace.ID) -> Bool {
+        guard let index = favorites.firstIndex(where: { $0.id == id }),
+              !favorites.contains(where: { $0.id != id && $0.id == updated.id }) else { return false }
+        favorites[index] = updated
         SavedPlace.save(favorites, key: favoritesKey)
+        return true
     }
 
     func removeFavorite(_ place: SavedPlace) {
@@ -302,6 +305,58 @@ final class SpoofSession: ObservableObject {
     func removeRecent(_ place: SavedPlace) {
         recents.removeAll { $0.id == place.id }
         SavedPlace.save(recents, key: recentsKey)
+    }
+
+    func saveRoute(
+        name: String, coordinates: [CLLocationCoordinate2D], options: AccessoryRouteOptions,
+        travelMode: TravelMode, paceSeconds: Int?
+    ) {
+        let route = SavedRoute(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            points: coordinates.map { SavedRoute.Point(latitude: $0.latitude, longitude: $0.longitude) },
+            options: options,
+            travelMode: travelMode,
+            paceSeconds: paceSeconds
+        )
+        guard route.isValid, !savedRoutes.contains(where: { $0.hasSameContent(as: route) }) else { return }
+        savedRoutes.insert(route, at: 0)
+        persistRoutes()
+    }
+
+    func removeRoute(_ route: SavedRoute) {
+        savedRoutes.removeAll { $0.id == route.id }
+        persistRoutes()
+    }
+
+    func importLocationBackup(_ url: URL) throws {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let limit = 20 * 1_024 * 1_024
+        let data = try handle.read(upToCount: limit + 1) ?? Data()
+        guard data.count <= limit,
+              let backup = try? JSONDecoder().decode(LocationBackup.self, from: data), backup.isValid else {
+            throw NSError(domain: "CatLoc", code: 4, userInfo: [NSLocalizedDescriptionKey: "收藏与路线备份无效，或超过 20 MB。"])
+        }
+        var favoriteIDs = Set(favorites.map(\.id))
+        for place in backup.favorites where favoriteIDs.insert(place.id).inserted {
+            favorites.append(place)
+        }
+        var routeIDs = Set(savedRoutes.map(\.id))
+        for route in backup.routes where routeIDs.insert(route.id).inserted {
+            if !savedRoutes.contains(where: { $0.hasSameContent(as: route) }) {
+                savedRoutes.append(route)
+            }
+        }
+        SavedPlace.save(favorites, key: favoritesKey)
+        persistRoutes()
+    }
+
+    private func persistRoutes() {
+        if let data = try? JSONEncoder().encode(savedRoutes) {
+            UserDefaults.standard.set(data, forKey: savedRoutesKey)
+        }
     }
 
     /// Best display name for starring the current pin (search title, matching recent, etc.).
@@ -336,6 +391,31 @@ final class SpoofSession: ObservableObject {
             return true
         }
         return false
+    }
+
+    private func requireSetup(pairing: PairingStore, tunnel: TunnelController) -> Bool {
+
+        tunnel.refreshStatus()
+        guard tunnel.isConnected else {
+            if tunnel.kind == .external {
+                lastError = "请在外置隧道工具中连接本机回环，并确认右上角设置中的回环地址与外置隧道一致。"
+            } else if tunnel.isBusy || ![NEVPNStatus.invalid, .disconnected].contains(tunnel.internalStatus) {
+                lastError = "内置隧道正在切换连接状态，请稍后再试。"
+            } else {
+                lastError = "请在右上角设置中点击「连接内置隧道」。"
+            }
+            return false
+        }
+
+        guard pairing.hasPairingFile else {
+            if #available(iOS 27.0, *) {
+                lastError = "请在右上角设置中点击「本机配对」，根据提示完成配对。"
+            } else {
+                lastError = "请在右上角设置中点击「导入配对文件」。配对文件通过电脑端获取。"
+            }
+            return false
+        }
+        return true
     }
 
     private func apply(_ coordinate: CLLocationCoordinate2D, pairing: PairingStore, markRecent: Bool) {

@@ -4,6 +4,15 @@ import SwiftUI
 
 enum LocationMode: String, CaseIterable, Identifiable {
     case virtual, accessory
+    static let storageKey = "catloc.locationMode"
+
+    static var allCases: [Self] {
+        #if CATLOC_DIRECT_ACCESSORY
+        [.accessory, .virtual]
+        #else
+        [.virtual]
+        #endif
+    }
 
     var id: Self { self }
     var title: String { self == .virtual ? "虚拟" : "外设" }
@@ -18,8 +27,8 @@ struct MapFocus {
 
 @main
 struct CatLocApp: App {
-    @StateObject private var virtual = SpoofSession()
-    @StateObject private var accessory = RelocViewModel()
+    @StateObject private var virtual = SpoofSession.shared
+    @StateObject private var accessory = RelocViewModel.shared
     @StateObject private var pairing = PairingStore()
     @StateObject private var tunnel = TunnelController()
 
@@ -42,15 +51,22 @@ struct CatLocRoot: View {
     @EnvironmentObject private var tunnel: TunnelController
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var devicePairing = DevicePairingCoordinator.shared
-    @AppStorage("catloc.locationMode") private var mode = LocationMode.virtual
+    @AppStorage(LocationMode.storageKey) private var storedMode = LocationMode.virtual
+    @AppStorage("catloc.hasSeenProjectNotice") private var hasSeenProjectNotice = false
+
+    private var mode: LocationMode {
+        get { LocationMode.allCases.contains(storedMode) ? storedMode : .virtual }
+        nonmutating set { storedMode = newValue }
+    }
     @StateObject private var feedback = CatLocFeedback()
     @State private var sheet: Sheet?
     @State private var selection: SavedPlace?
     @State private var focus: MapFocus?
-    @State private var pendingGPX: URL?
+    @State private var routeToLoad: SavedRoute?
+    @State private var importedGPX: URL?
 
     private enum Sheet: String, Identifiable {
-        case settings, places, coordinates
+        case projectNotice, settings, places, coordinates
         var id: Self { self }
     }
 
@@ -61,29 +77,35 @@ struct CatLocRoot: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            ZStack(alignment: .bottom) {
-                MapHomeView(
-                    mode: mode,
-                    selection: $selection,
-                    focus: focus,
-                    openCoordinates: { sheet = .coordinates }
-                )
-                .overlay(alignment: .top) {
-                    if mode == .accessory, let interrupted = accessory.interruptedSession,
-                       !accessory.snapshot.isRunning {
-                        recoveryCard(interrupted)
+            if hasSeenProjectNotice {
+                ZStack(alignment: .bottom) {
+                    MapHomeView(
+                        mode: mode,
+                        selection: $selection,
+                        routeToLoad: $routeToLoad,
+                        importedGPX: $importedGPX,
+                        focus: focus,
+                        openCoordinates: { sheet = .coordinates }
+                    )
+                    .overlay(alignment: .top) {
+                        if mode == .accessory, let interrupted = accessory.interruptedSession,
+                           !accessory.snapshot.isRunning {
+                            recoveryCard(interrupted)
+                        }
                     }
-                }
 
-                LocationControls(
-                    mode: mode,
-                    selection: selection,
-                    monitor: accessory.coreLocation,
-                    openPlaces: { sheet = .places },
-                    stopAccessory: confirmStopAccessory
-                )
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
+                    LocationControls(
+                        mode: mode,
+                        selection: selection,
+                        monitor: accessory.coreLocation,
+                        openPlaces: { sheet = .places },
+                        stopAccessory: confirmStopAccessory
+                    )
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
+                }
+            } else {
+                Color(uiColor: .systemGroupedBackground)
             }
         }
         .tint(mode.accent)
@@ -122,14 +144,15 @@ struct CatLocRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
             tunnel.refreshStatus()
         }
-        .onChange(of: hasActiveLocation, initial: true) { _, isActive in
+        .onChange(of: virtual.hasActiveWork || (accessory.snapshot.isRunning && accessory.backgroundKeepAliveEnabled), initial: true) { _, isActive in
             accessory.coreLocation.setBackgroundUpdates(isActive)
         }
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
+        .task(id: hasSeenProjectNotice ? scenePhase : nil) {
+            guard hasSeenProjectNotice, scenePhase == .active else { return }
+            guard !Task.isCancelled else { return }
             accessory.coreLocation.requestAndStart()
             await tunnel.loadStatus()
-            if mode == .accessory { importDiscoveredPairing() }
+            if mode == .virtual { importDiscoveredPairing() }
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(2))
@@ -140,7 +163,7 @@ struct CatLocRoot: View {
             }
         }
         .onAppear {
-            if accessory.host != tunnel.address { accessory.host = tunnel.address }
+            if !hasSeenProjectNotice, sheet == nil { sheet = .projectNotice }
             accessory.onLocationUsed = { [weak virtual] name, location in
                 virtual?.pushNamedRecent(name: name, coordinate: location.coordinate, altitude: location.altitude)
             }
@@ -150,16 +173,21 @@ struct CatLocRoot: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Image(systemName: "location.viewfinder")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(mode.accent)
-                    .frame(width: 40, height: 40)
-                    .background(mode.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 12))
-
                 Text("CatLoc")
                     .font(.system(.title2, design: .rounded, weight: .bold))
 
                 Spacer()
+
+                Button {
+                    sheet = .projectNotice
+                } label: {
+                    Label("关于", systemImage: "info.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(.quaternary, in: Capsule())
+                }
+                .buttonStyle(.plain)
 
                 Button {
                     sheet = .settings
@@ -184,19 +212,24 @@ struct CatLocRoot: View {
     @ViewBuilder
     private func sheetContent(_ item: Sheet) -> some View {
         switch item {
+        case .projectNotice:
+            projectNotice
         case .settings:
             CatLocSettings(
                 mode: mode,
                 selectMode: requestMode,
-                saveAddress: saveAddress,
+                saveAddress: tunnel.saveAddress,
                 importData: importPairingData,
                 canChangeConnection: !hasActiveLocation && !devicePairing.isRunning && !accessory.isVerifyingConnection
             )
         case .places:
-            CatLocPlaces { place in
+            CatLocPlaces(select: { place in
                 selectLocation(place.coordinate, name: place.name, altitude: place.altitude)
                 sheet = nil
-            }
+            }, selectRoute: { route in
+                routeToLoad = route
+                sheet = nil
+            })
         case .coordinates:
             CoordinatesSheet(mode: mode, initial: selection.map {
                 TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude ?? 10)
@@ -205,6 +238,44 @@ struct CatLocRoot: View {
                 sheet = nil
             }
         }
+    }
+
+    private var projectNotice: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("CatLoc 使用说明")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text("CatLoc 完全免费。维护 TestFlight 公测不易，欢迎到 GitHub 点个 Star 支持项目。")
+                Text("如果你是付费购买的，请立即联系卖家申请退款。")
+                Text("本项目仅供个人软件测试，禁止用于任何违规用途。")
+                Link(destination: URL(string: "https://github.com/iiranlin/CatLoc")!) {
+                    Label("github.com/iiranlin/CatLoc", systemImage: "arrow.up.right")
+                        .font(.callout.weight(.semibold))
+                }
+                .accessibilityLabel("打开 GitHub 上的 CatLoc 项目")
+            }
+            .frame(maxWidth: 520, alignment: .leading)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                sheet = nil
+                hasSeenProjectNotice = true
+            } label: {
+                Text("我知道了")
+                    .frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.borderedProminent)
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled()
     }
 
     private func requestMode(_ target: LocationMode) {
@@ -216,7 +287,7 @@ struct CatLocRoot: View {
         if hasActiveLocation {
             feedback.confirm(
                 title: "切换到\(target.title)",
-                message: "切换会停止当前定位。隧道连接保留，可在新模式中继续使用。",
+                message: "切换会停止当前定位。虚拟模式需要配对与隧道，外设模式使用本机直连。",
                 button: "停止并切换"
             ) {
                 guard !virtual.hasActiveWork || virtual.stop() else { return }
@@ -230,11 +301,7 @@ struct CatLocRoot: View {
 
     private func switchMode(_ target: LocationMode) {
         mode = target
-        if target == .virtual, let file = pendingGPX {
-            pendingGPX = nil
-            NotificationCenter.default.post(name: .catLocImportGPX, object: file)
-        }
-        if target == .accessory { importDiscoveredPairing() }
+        if target == .virtual { importDiscoveredPairing() }
     }
 
     private func confirmStopAccessory() {
@@ -248,14 +315,9 @@ struct CatLocRoot: View {
         focus = MapFocus(coordinate: accessory.toMapCoordinate(coordinate))
     }
 
-    private func saveAddress(_ input: String) -> Bool {
-        guard tunnel.saveAddress(input) else { return false }
-        if accessory.host != tunnel.address { accessory.host = tunnel.address }
-        return true
-    }
-
     private func importDiscoveredPairing() {
-        guard !hasActiveLocation, !accessory.isVerifyingConnection,
+        guard !pairing.hasPairingFile,
+              !hasActiveLocation, !accessory.isVerifyingConnection,
               let remotePairing = accessory.importDiscoveredPairing() else { return }
         do {
             try pairing.installRemotePairing(remotePairing)
@@ -269,30 +331,31 @@ struct CatLocRoot: View {
             throw CatLocImportError.deviceBusy
         }
         let (normalized, saved) = try CredentialStore.validatePairingData(data)
+        guard case .remotePairing = saved else {
+            throw PairingImportError.invalidFormat("虚拟模式需要 RPPairing 文件。")
+        }
+        try pairing.installRemotePairing(normalized)
         _ = try accessory.store.importPairingData(normalized)
         accessory.reloadPairing()
-        accessory.invalidateDeviceConnection()
-        if case .remotePairing = saved {
-            try pairing.installRemotePairing(normalized)
-            feedback.show("远程配对文件已导入，两种模式均可使用。")
-        } else {
-            feedback.show("外设配对文件已导入。虚拟模式使用 RPPairing 记录。")
-        }
+        feedback.show("虚拟模式的远程配对文件已导入。")
     }
 
     private func openURL(_ url: URL) {
-        if url.scheme == "catloc" {
+        #if CATLOC_DIRECT_ACCESSORY
+        if let command = AccessoryShortcutCommand(url: url) {
+            Task {
+                do { try await command.run() } catch { feedback.show(error.localizedDescription) }
+            }
+            return
+        }
+        #endif
+        if let scheme = url.scheme, scheme == "catloc" {
             tunnel.refreshStatus()
             return
         }
         switch url.pathExtension.lowercased() {
         case "gpx":
-            if mode == .virtual {
-                NotificationCenter.default.post(name: .catLocImportGPX, object: url)
-            } else {
-                pendingGPX = url
-                requestMode(.virtual)
-            }
+            importedGPX = url
         case "rppairing", "plist", "mobiledevicepairing", "mobiledevicepair", "mobilepair":
             do {
                 try importPairingData(pairing.readPairingFile(url))
@@ -361,8 +424,4 @@ struct ModeSwitch: View {
 struct CatLocImportError: LocalizedError {
     static let deviceBusy = CatLocImportError()
     var errorDescription: String? { "请先结束当前的定位、配对或连接检测，再导入配对文件。" }
-}
-
-extension Notification.Name {
-    static let catLocImportGPX = Notification.Name("catloc.importGPX")
 }

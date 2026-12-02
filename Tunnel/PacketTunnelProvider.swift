@@ -40,7 +40,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             tunnelIfaceIP = ifaceIp
         }
         if let peerIp = options?[TunnelConstants.peerIPConfigurationKey] as? String
-            ?? providerConfiguration?[TunnelConstants.peerIPConfigurationKey] as? String {
+            ?? providerConfiguration?[TunnelConstants.peerIPConfigurationKey] as? String
+            ?? providerConfiguration?["peerIP"] as? String {
             tunnelLog("TunnelPeerIP configured as: \(peerIp)")
             tunnelPeerIP = peerIp
         }

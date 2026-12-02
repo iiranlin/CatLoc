@@ -47,6 +47,13 @@ public final class LiveCoreLocationMonitor: NSObject, ObservableObject, CLLocati
         isMonitoring = false
     }
 
+    func freshSample(at now: Date = .now, since earliest: Date = .distantPast) -> LiveLocationTelemetry? {
+        guard authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse,
+              let latest, latest.timestamp >= earliest,
+              now.timeIntervalSince(latest.timestamp) <= 15 else { return nil }
+        return latest
+    }
+
     public nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
             let previous = authorizationStatus

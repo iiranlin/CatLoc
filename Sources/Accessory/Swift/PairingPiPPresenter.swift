@@ -1,16 +1,17 @@
 import AVFoundation
 import AVKit
+import Combine
+import CoreLocation
 import CoreMedia
 import CoreVideo
 import Foundation
 import UIKit
 
-/// Floating Picture-in-Picture (PiP) live guidance card displayed over iOS Settings during
-/// on-device Remote Pairing. Works inside the single main app bundle without needing a
-/// separate Widget Extension provisioning profile.
+/// Floating Picture-in-Picture guidance displayed over iOS Settings.
 @MainActor
 final class PairingPiPPresenter: NSObject, ObservableObject {
     static let shared = PairingPiPPresenter()
+    static let locationRefresh = PairingPiPPresenter(isLocationRefresh: true)
 
     @Published private(set) var isSupported: Bool = AVPictureInPictureController.isPictureInPictureSupported()
     @Published private(set) var isActive = false
@@ -21,6 +22,8 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
     private var possibleObserver: NSKeyValueObservation?
     private var refreshTimer: Timer?
     private var dismissTimer: Timer?
+    private var authorizationObserver: AnyCancellable?
+    private let isLocationRefresh: Bool
 
     private var stepIndex: Int = 1
     private var headline: String = "准备设备配对…"
@@ -37,7 +40,8 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         case failed
     }
 
-    private override init() {
+    private init(isLocationRefresh: Bool = false) {
+        self.isLocationRefresh = isLocationRefresh
         super.init()
     }
 
@@ -53,6 +57,35 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         self.outcome = .inProgress
         self.wantsAutoStart = true
 
+        preparePiP()
+    }
+
+    func toggleLocationRefresh(monitor: LiveCoreLocationMonitor) {
+        guard isLocationRefresh else { return }
+        if authorizationObserver != nil {
+            togglePiP()
+            return
+        }
+        update(step: 1, headline: "请关闭系统定位服务", subtitle: "设置 → 隐私与安全性 → 定位服务")
+        wantsAutoStart = true
+        authorizationObserver = monitor.$authorizationStatus.removeDuplicates().dropFirst().sink { [weak self] status in
+            Task { @MainActor in
+                guard let self, self.authorizationObserver != nil else { return }
+                switch status {
+                case .denied, .restricted:
+                    self.deadline = .now.addingTimeInterval(7)
+                    self.update(step: 2, headline: "等待 7 秒", subtitle: "倒计时结束后重新开启定位服务")
+                case .authorizedAlways, .authorizedWhenInUse:
+                    self.update(step: 3, headline: "返回 CatLoc 复测", subtitle: "检查外设来源是否变为 true")
+                default:
+                    break
+                }
+            }
+        }
+        preparePiP()
+    }
+
+    private func preparePiP() {
         guard AVPictureInPictureController.isPictureInPictureSupported() else {
             isSupported = false
             return
@@ -123,6 +156,8 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         refreshTimer?.invalidate()
         refreshTimer = nil
         wantsAutoStart = false
+        authorizationObserver?.cancel()
+        authorizationObserver = nil
 
         if let pip = pipController, pip.isPictureInPictureActive {
             pip.stopPictureInPicture()
@@ -324,11 +359,10 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         accentColor.setFill()
         UIRectFill(CGRect(x: 0, y: 0, width: rect.width, height: 6))
 
-        // Header badge: "CatLoc · 设备配对"
         let dotRect = CGRect(x: 24, y: 26, width: 12, height: 12)
         UIBezierPath(ovalIn: dotRect).fill()
 
-        let headerText = "CatLoc · 设备配对指引" as NSString
+        let headerText = (isLocationRefresh ? "CatLoc · 刷新定位服务" : "CatLoc · 设备配对指引") as NSString
         headerText.draw(
             at: CGPoint(x: 46, y: 20),
             withAttributes: [
@@ -338,9 +372,11 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         )
 
         // Right countdown or step pill
+        let remaining = max(0, Int(deadline.timeIntervalSinceNow.rounded(isLocationRefresh ? .up : .toNearestOrAwayFromZero)))
         if outcome == .inProgress {
-            let remaining = max(0, Int(deadline.timeIntervalSinceNow.rounded()))
-            let countdown = String(format: "%02d:%02d  步骤 %d/3", remaining / 60, remaining % 60, stepIndex) as NSString
+            let step = "步骤 \(stepIndex)/3"
+            let countdown = (isLocationRefresh && stepIndex != 2 ? step
+                : String(format: "%02d:%02d  %@", remaining / 60, remaining % 60, step)) as NSString
             let size = countdown.size(withAttributes: [
                 .font: UIFont.monospacedDigitSystemFont(ofSize: 19, weight: .semibold),
             ])
@@ -384,7 +420,8 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byTruncatingTail
 
-            (headline as NSString).draw(
+            let countdownFinished = isLocationRefresh && stepIndex == 2 && remaining == 0
+            ((countdownFinished ? "请重新开启定位服务" : headline) as NSString).draw(
                 in: CGRect(x: 24, y: 76, width: rect.width - 48, height: 42),
                 withAttributes: [
                     .font: UIFont.systemFont(ofSize: 30, weight: .bold),
@@ -395,7 +432,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
 
             let subPara = NSMutableParagraphStyle()
             subPara.lineSpacing = 4
-            (subtitle as NSString).draw(
+            ((countdownFinished ? "开启后返回 CatLoc 查看外设来源" : subtitle) as NSString).draw(
                 in: CGRect(x: 24, y: 126, width: rect.width - 48, height: 76),
                 withAttributes: [
                     .font: UIFont.systemFont(ofSize: 22, weight: .medium),

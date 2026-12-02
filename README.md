@@ -5,30 +5,35 @@
   <p>iPhone 本机定位三合一 · 外设定位、虚拟定位、内置回环隧道</p>
 </div>
 
+**简体中文** · [English](README.en.md)
+
 ## 项目简介
 
-CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工具，适合在自有设备上调试地图、路线和定位功能。首页与设置均可切换定位模式。两种模式共用地图、搜索、坐标输入、收藏、历史、配对引导和隧道设置。
+CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工具，适合在自有设备上调试地图、路线和定位功能。首页与设置均可切换定位模式。两种模式共用地图、搜索、坐标输入、收藏和历史。
 
 | 组件 | 在 CatLoc 中的用途 |
 | --- | --- |
-| **Reloc · 外设定位** | 提供定点定位、运行中更新坐标、后台保活、连接检测、Core Location 实测和协议日志。 |
+| **Reloc · 外设定位** | 提供定点定位、运行中更新坐标、实时摇杆、航向巡航、配速、路线播放、后台保活及 Core Location 实测。 |
 | **Locus · 虚拟定位** | 提供地图选点、摇杆、道路规划、手绘路线和 GPX 导入导出。 |
-| **LocalDevVPN · 内置隧道** | 使用 SideStore Team 的 LocalDevVPN 回环代码，集成到随主应用安装的 `CatLocTunnel` 扩展。签名支持时，安装一个 CatLoc 即可在应用内连接隧道，供两种定位模式使用。 |
+| **LocalDevVPN · 内置隧道** | 使用 SideStore Team 的 LocalDevVPN 回环代码，集成到随主应用安装的 `CatLocTunnel` 扩展。签名支持时，安装一个 CatLoc 即可在应用内连接隧道，供虚拟定位模式使用。 |
+
+## 软件下载
+
+在 iPhone 或 iPad 上打开公测链接，通过 TestFlight 下载并安装 CatLoc。[加入 CatLoc 公测](https://testflight.apple.com/join/rj9vERy6)
 
 ## 快速开始
 
-1. **连接隧道。** 在「设置 → 本机隧道」选择「内置隧道」，点「连接内置隧道」。首次连接时允许 iOS 添加 VPN 配置，默认回环地址为 `10.7.0.1`。也可选择「外置隧道」，并在 Shadowrocket 或其他支持本机回环的工具中配置相同地址。
-2. **完成配对。** 在 iOS 27 及更新版本的 iPhone 上，可从「设备配对」发起本机配对，再到系统「设置 → 隐私与安全性 → 开发者模式」选择「与 CatLoc 配对」，按画中画浮窗显示的 6 位配对码完成操作。iOS 18 至 26 首次可在电脑上通过 [idevice_pair](https://github.com/jkcoxson/idevice_pair) 获取 `RPPairing` 文件，再导入 CatLoc。`RPPairing` 可供两种模式使用，Lockdown 配对文件仅供外设模式使用。
-3. **开始定位。** 回到首页选择「虚拟」或「外设」，在地图上选取位置或输入坐标。切换运行中的定位模式时，CatLoc 会先请求确认停止当前会话。
+1. **外设定位。** 选择「外设」，选点并开始定位。外设直连无需配对或 VPN。若实测显示「外设 false」，点「刷新定位服务」，按提示关闭系统定位服务，等待 7 秒后重新开启，再返回复测。引导支持画中画。
+2. **虚拟定位。** 连接内置或外置回环隧道，导入 RPPairing 文件，再开始定位。默认回环地址为 \`10.7.0.1\`。iOS 27 及更新版本支持本机配对，iOS 18 至 26 可以从电脑获取配对文件。[idevice_pair](https://github.com/jkcoxson/idevice_pair)
+3. **路线与收藏。** 两种模式均可使用 GPX 和收藏。外设模式还支持多途经点、手绘续画、中段起跑、循环和里程目标。收藏与路线可以通过 JSON 备份迁移。系统「快捷指令」可指定外设坐标、选择收藏、播放路线或停止定位。
 
-模拟器可预览界面。定位会话、画中画配对和内置隧道需要在真实 iPhone 上验证。
- [CatGo](https://github.com/iiranlin/catgo) 提供安卓外设方式
+定位会话、画中画和内置隧道需要在真实设备上验证。
 
 ## 工作原理
 
-- **外设模式**沿用 Reloc 的流程，通过 Remote Pairing 或 Lockdown 建立会话，连接 iOS 的 `com.apple.carkit.service`。完成 iAP2 链路协商和 MFi-v3 认证后，发送 NMEA-0183（`$GPGGA`、`$GPRMC`）定位报文。[Reloc 上游](https://github.com/Reukix/Reloc)
+- **外设模式**基于 Reloc 本机外设直连，使用 iAP2、MFi-v3 和 NMEA-0183 提供外设定位。[Reloc 上游](https://github.com/Reukix/Reloc)
 - **虚拟模式**沿用 Locus 的流程，通过 `RPPairing` 和 `idevice` FFI 建立本机开发者会话，调用 Apple DVT 的位置模拟服务。[Locus 上游](https://github.com/ChrisMack32/Locus)
-- **内置隧道**通过 iOS Network Extension 的 Packet Tunnel Provider 提供本机回环。默认只把 `10.7.0.1/32` 加入隧道路由，两种定位会话均可通过这个地址访问本机服务。[LocalDevVPN 上游](https://github.com/jkcoxson/LocalDevVPN)
+- **内置隧道**通过 iOS Network Extension 的 Packet Tunnel Provider 提供本机回环。默认只把 `10.7.0.1/32` 加入隧道路由，虚拟定位会话可通过这个地址访问本机服务。[LocalDevVPN 上游](https://github.com/jkcoxson/LocalDevVPN)
 
 ## 从源码构建
 

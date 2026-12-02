@@ -51,45 +51,37 @@ enum GPXCodec {
     static func parse(_ url: URL) throws -> [CLLocationCoordinate2D] {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: url)
-        let text = String(decoding: data, as: UTF8.self)
-        var coords: [CLLocationCoordinate2D] = []
-        let pattern = #"lat="([^"]+)"[^>]*lon="([^"]+)""#
-        let regex = try NSRegularExpression(pattern: pattern)
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        regex.enumerateMatches(in: text, range: range) { match, _, _ in
-            guard let match,
-                  let latR = Range(match.range(at: 1), in: text),
-                  let lonR = Range(match.range(at: 2), in: text),
-                  let lat = Double(text[latR]),
-                  let lon = Double(text[lonR]) else { return }
-            coords.append(CLLocationCoordinate2D(latitude: lat, longitude: lon))
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let limit = 20 * 1_024 * 1_024
+        let data = try file.read(upToCount: limit + 1) ?? Data()
+        guard data.count <= limit else {
+            throw NSError(domain: "CatLoc", code: 5, userInfo: [NSLocalizedDescriptionKey: "GPX 文件超过 20 MB。"])
         }
-        // Also support lon before lat
-        if coords.isEmpty {
-            let alt = #"lon="([^"]+)"[^>]*lat="([^"]+)""#
-            let altRegex = try NSRegularExpression(pattern: alt)
-            altRegex.enumerateMatches(in: text, range: range) { match, _, _ in
-                guard let match,
-                      let lonR = Range(match.range(at: 1), in: text),
-                      let latR = Range(match.range(at: 2), in: text),
-                      let lon = Double(text[lonR]),
-                      let lat = Double(text[latR]) else { return }
-                coords.append(CLLocationCoordinate2D(latitude: lat, longitude: lon))
-            }
+        let parser = XMLParser(data: data)
+        let reader = GPXReader()
+        parser.delegate = reader
+        parser.shouldProcessNamespaces = true
+        parser.externalEntityResolvingPolicy = .never
+        guard parser.parse(), reader.isGPX else {
+            throw NSError(domain: "CatLoc", code: 2, userInfo: [NSLocalizedDescriptionKey: "GPX 文件格式无效。"])
         }
-        guard !coords.isEmpty else {
-            throw NSError(domain: "Locus", code: 2, userInfo: [NSLocalizedDescriptionKey: "No track points found in GPX"])
+        let coordinates = reader.track.isEmpty ? reader.waypoints : reader.track
+        guard !coordinates.isEmpty else {
+            throw NSError(domain: "CatLoc", code: 3, userInfo: [NSLocalizedDescriptionKey: "GPX 文件没有有效的坐标。"])
         }
-        return coords
+        return coordinates
     }
 
-    static func export(_ coordinates: [CLLocationCoordinate2D], name: String = "Locus Route") -> String {
+    static func export(_ coordinates: [CLLocationCoordinate2D], name: String = "CatLoc 路线") -> String {
+        let title = name.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
         var body = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="Locus" xmlns="http://www.topografix.com/GPX/1/1">
+        <gpx version="1.1" creator="CatLoc" xmlns="http://www.topografix.com/GPX/1/1">
           <trk>
-            <name>\(name)</name>
+            <name>\(title)</name>
             <trkseg>
 
         """
@@ -102,5 +94,34 @@ enum GPXCodec {
         </gpx>
         """
         return body
+    }
+}
+
+private final class GPXReader: NSObject, XMLParserDelegate {
+    private(set) var isGPX = false
+    private(set) var track: [CLLocationCoordinate2D] = []
+    private(set) var waypoints: [CLLocationCoordinate2D] = []
+    private var hasRoot = false
+
+    func parser(
+        _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
+        qualifiedName: String?, attributes: [String: String]
+    ) {
+        if !hasRoot {
+            hasRoot = true
+            isGPX = elementName == "gpx"
+            if !isGPX { parser.abortParsing() }
+            return
+        }
+        guard ["trkpt", "rtept", "wpt"].contains(elementName),
+              let lat = attributes["lat"].flatMap(Double.init),
+              let lon = attributes["lon"].flatMap(Double.init) else { return }
+        let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        guard CLLocationCoordinate2DIsValid(coordinate) else { return }
+        if elementName == "wpt" {
+            waypoints.append(coordinate)
+        } else {
+            track.append(coordinate)
+        }
     }
 }

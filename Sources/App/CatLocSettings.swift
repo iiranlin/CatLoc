@@ -28,9 +28,17 @@ struct CatLocSettings: View {
                     ModeSwitch(selection: mode, select: selectMode)
                         .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
                 }
-                tunnelSection
-                pairingSection
-                if mode == .accessory { accessorySection }
+                if mode == .virtual {
+                    tunnelSection
+                    pairingSection
+                } else {
+                    accessorySection
+                    Section {
+                        Toggle("后台保活", isOn: $accessory.backgroundKeepAliveEnabled)
+                    } footer: {
+                        Text("开启后，外设定位运行期间使用系统的后台定位能力。关闭后，外设定位可在前台继续使用，切到后台可能中断。")
+                    }
+                }
                 Section("外观") {
                     Picker("应用主题", selection: $accessory.appearanceMode) {
                         ForEach(AppAppearanceMode.allCases) { option in
@@ -47,11 +55,6 @@ struct CatLocSettings: View {
                 }
             }
             .onAppear { address = tunnel.address }
-            .task(id: mode) {
-                if mode == .accessory {
-                    await accessory.verifyConnectionIfNeeded()
-                }
-            }
             .sheet(isPresented: $showPicker) {
                 PairingDocumentPicker(
                     onPick: { url in
@@ -117,7 +120,6 @@ struct CatLocSettings: View {
     private var pairingSection: some View {
         Section {
             LabeledContent("虚拟", value: pairing.hasPairingFile ? "远程配对已保存" : "尚未配对")
-            LabeledContent("外设", value: accessory.pairingStatus.isLoaded ? "配对记录已保存" : "尚未配对")
 
             if devicePairing.isRunning || devicePairing.error != nil {
                 pairingGuide
@@ -203,15 +205,15 @@ struct CatLocSettings: View {
     private var accessorySection: some View {
         Section("外设定位") {
             LabeledContent("设备服务", value: accessory.deviceConnectionStatus)
-            Button("检测设备连接") {
+            Button("检测本机外设端点") {
                 accessory.testConnection()
             }
-            .disabled(!canChangeConnection || !accessory.pairingStatus.isLoaded)
+            .disabled(!canChangeConnection)
 
             Button("检测外设协议") {
                 accessory.start(mode: .probe)
             }
-            .disabled(!canChangeConnection || !accessory.pairingStatus.isLoaded)
+            .disabled(!canChangeConnection)
 
             Toggle("GCJ-02 地图纠偏", isOn: $accessory.gcj02CorrectionEnabled)
             Toggle("GPS 自然微漂移", isOn: $accessory.microJitterEnabled)

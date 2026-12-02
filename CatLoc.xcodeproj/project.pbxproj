@@ -10,6 +10,7 @@
 		09057A47B3A565AE0DBA7848 /* RLASN1DER.m in Sources */ = {isa = PBXBuildFile; fileRef = 4393F52AD3769DE65C593E2F /* RLASN1DER.m */; };
 		0D2486FFD8E44F957A027A49 /* NMEAGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130C5DE6C0A87270B67E4584 /* NMEAGenerator.swift */; };
 		0D6EF7676A75FE1C0E9A36FE /* RLIAP2Wire.m in Sources */ = {isa = PBXBuildFile; fileRef = 2B50F6EB4D02BC6CB1859E74 /* RLIAP2Wire.m */; };
+		0F461A077C7975384F18A963 /* RLVirtualAccessoryTransport.m in Sources */ = {isa = PBXBuildFile; fileRef = AC9C868BD4B03D0723FC7244 /* RLVirtualAccessoryTransport.m */; };
 		143EE9FAFD4FAE0BC0DD7C6F /* Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC83B4E4BCF4D06BBF515DAE /* Feedback.swift */; };
 		1AD5E25DD7C76CA3F963D1AE /* JoystickPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0297AB3DAD8FB422CFAEF10A /* JoystickPad.swift */; };
 		23AA6261456E2290AADDFD8D /* RemotePairingDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0B62C88D0F9EEEDCBCB5467 /* RemotePairingDiscovery.swift */; };
@@ -20,7 +21,9 @@
 		3BC9959BC4EC27438EA79927 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FAA8A978EB761E5D136CA2F3 /* NetworkExtension.framework */; };
 		418690CCF08B17B3D3EAD7BD /* PairingPiPPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00721248308739F6523E3731 /* PairingPiPPresenter.swift */; };
 		442ADCCD19060D26AD2FBF80 /* CatLocTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9613476B9F44B9794125F137 /* CatLocTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		44F9F3904DDD6CB6F6C25096 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 090F55AAACCE99F8DEBAA3B2 /* AppIntents.framework */; };
 		47227C9782EA6F28E91E6508 /* SpoofSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DC7414B21A57733719A4DB /* SpoofSession.swift */; };
+		4B3A69442A57A619F9491BB2 /* AccessoryShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1EF48B21FAF139201D49C6A /* AccessoryShortcuts.swift */; };
 		4C19765613CA830075E34D3F /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FAA8A978EB761E5D136CA2F3 /* NetworkExtension.framework */; };
 		57370A2B677D49480B4475D2 /* MapHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B127A08678B59C80D889689 /* MapHomeView.swift */; };
 		649A6B3387D6CD6B5911B5CB /* TunnelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319FB9B1C2B6A9CA8398D6A7 /* TunnelController.swift */; };
@@ -37,6 +40,7 @@
 		9DD3AB96F21E3E67D9ED63FB /* IAP2Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E1E4682F563B65F0333DE0E /* IAP2Link.swift */; };
 		A2D102E184510E9EBD58F7CD /* ProtocolLogsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14799536D8980E79C2DB87B /* ProtocolLogsView.swift */; };
 		A3AF773E667F0411AA9CF164 /* BackgroundKeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40423A401BDDFCDCDD8666ED /* BackgroundKeepAlive.swift */; };
+		A4B854004D84F410C6E539EF /* AccessoryMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60609CC716166CB2DC6D7CAC /* AccessoryMotion.swift */; };
 		A7001B20CDC07F841CEF1CB4 /* RLLockdownClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 0C9C00A10E19A8569AB30B7D /* RLLockdownClient.m */; };
 		A9140077C7426ACD161FFFB1 /* RLTLSSocket.m in Sources */ = {isa = PBXBuildFile; fileRef = 564619293BCAEDADA5CE6E32 /* RLTLSSocket.m */; };
 		B19B4F441C1784DE94AFE6BD /* LocationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3733AE0BB5BADD93BC91E5 /* LocationEngine.swift */; };
@@ -89,6 +93,7 @@
 		00721248308739F6523E3731 /* PairingPiPPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingPiPPresenter.swift; sourceTree = "<group>"; };
 		021C5112F9A0AABD0F93BFA5 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
 		0297AB3DAD8FB422CFAEF10A /* JoystickPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoystickPad.swift; sourceTree = "<group>"; };
+		090F55AAACCE99F8DEBAA3B2 /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		0C9C00A10E19A8569AB30B7D /* RLLockdownClient.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLLockdownClient.m; sourceTree = "<group>"; };
 		0E3733AE0BB5BADD93BC91E5 /* LocationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationEngine.swift; sourceTree = "<group>"; };
 		130C5DE6C0A87270B67E4584 /* NMEAGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NMEAGenerator.swift; sourceTree = "<group>"; };
@@ -98,6 +103,7 @@
 		2B50F6EB4D02BC6CB1859E74 /* RLIAP2Wire.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLIAP2Wire.m; sourceTree = "<group>"; };
 		319FB9B1C2B6A9CA8398D6A7 /* TunnelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelController.swift; sourceTree = "<group>"; };
 		341AE5CEE917AEF04996BDFA /* MFi */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MFi; path = Resources/MFi; sourceTree = SOURCE_ROOT; };
+		36C6D6AEE49B450C6C4B75AB /* RLVirtualAccessoryTransport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RLVirtualAccessoryTransport.h; sourceTree = "<group>"; };
 		379E01DAFB1892ECA66D9F65 /* Tunnel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tunnel.entitlements; sourceTree = "<group>"; };
 		3871A016005569B5B168863F /* RLTLSSocket.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RLTLSSocket.h; sourceTree = "<group>"; };
 		3A513628F3A9E92D424952AA /* PlaceSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceSheets.swift; sourceTree = "<group>"; };
@@ -107,6 +113,7 @@
 		4393F52AD3769DE65C593E2F /* RLASN1DER.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLASN1DER.m; sourceTree = "<group>"; };
 		4B78A9A8221C5AC3F945D4C0 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
 		564619293BCAEDADA5CE6E32 /* RLTLSSocket.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLTLSSocket.m; sourceTree = "<group>"; };
+		60609CC716166CB2DC6D7CAC /* AccessoryMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryMotion.swift; sourceTree = "<group>"; };
 		6217A3899CAA42F68A3528B3 /* RLMFiSigner.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLMFiSigner.m; sourceTree = "<group>"; };
 		6488752C017BA6012726622B /* RLASN1DER.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RLASN1DER.h; sourceTree = "<group>"; };
 		6AE7326B0553CF3A95A80DD8 /* RLPairingRecord.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RLPairingRecord.h; sourceTree = "<group>"; };
@@ -127,6 +134,7 @@
 		A14799536D8980E79C2DB87B /* ProtocolLogsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolLogsView.swift; sourceTree = "<group>"; };
 		A25840ACC329A68D7E44CF1C /* CatLocApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatLocApp.swift; sourceTree = "<group>"; };
 		A5D0A87F573F470F46885226 /* LiveCoreLocationMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCoreLocationMonitor.swift; sourceTree = "<group>"; };
+		AC9C868BD4B03D0723FC7244 /* RLVirtualAccessoryTransport.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLVirtualAccessoryTransport.m; sourceTree = "<group>"; };
 		B0B62C88D0F9EEEDCBCB5467 /* RemotePairingDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemotePairingDiscovery.swift; sourceTree = "<group>"; };
 		B2A07BA0A47510A813D6BC60 /* RouteBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteBuilder.swift; sourceTree = "<group>"; };
 		BA4C657D42267D7F766E87ED /* DeviceTunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTunnel.swift; sourceTree = "<group>"; };
@@ -136,6 +144,7 @@
 		C3FD5681FDB0A62B57A6C8CD /* AVKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVKit.framework; path = System/Library/Frameworks/AVKit.framework; sourceTree = SDKROOT; };
 		CD86F2E3B4330BC10F0ED7BB /* DevicePairingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePairingCoordinator.swift; sourceTree = "<group>"; };
 		D191EEAAF85583BD379B211B /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		D1EF48B21FAF139201D49C6A /* AccessoryShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryShortcuts.swift; sourceTree = "<group>"; };
 		D4580D6D8BEFCFEBC2E58C38 /* SavedPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlace.swift; sourceTree = "<group>"; };
 		D55F3A4F48F0B7DD2367BC8E /* RLLockdownClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RLLockdownClient.h; sourceTree = "<group>"; };
 		D8CBBCD3BF8EF605A664A13A /* RLPairingRecord.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RLPairingRecord.m; sourceTree = "<group>"; };
@@ -160,6 +169,7 @@
 				90806266ED8F60A1542A464C /* CoreLocation.framework in Frameworks */,
 				7BF4F1BC505AE8926F4DC81B /* AVFoundation.framework in Frameworks */,
 				24ECE90849B4D3C9F21773E0 /* AVKit.framework in Frameworks */,
+				44F9F3904DDD6CB6F6C25096 /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -222,6 +232,7 @@
 		4B2DBC556896949C90F39656 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				090F55AAACCE99F8DEBAA3B2 /* AppIntents.framework */,
 				FE02517388FEA5953E5EB3EC /* AVFoundation.framework */,
 				C3FD5681FDB0A62B57A6C8CD /* AVKit.framework */,
 				6CBBEDA5899D044124615C07 /* CoreLocation.framework */,
@@ -274,6 +285,8 @@
 				D8CBBCD3BF8EF605A664A13A /* RLPairingRecord.m */,
 				3871A016005569B5B168863F /* RLTLSSocket.h */,
 				564619293BCAEDADA5CE6E32 /* RLTLSSocket.m */,
+				36C6D6AEE49B450C6C4B75AB /* RLVirtualAccessoryTransport.h */,
+				AC9C868BD4B03D0723FC7244 /* RLVirtualAccessoryTransport.m */,
 			);
 			path = ObjC;
 			sourceTree = "<group>";
@@ -303,6 +316,7 @@
 			children = (
 				8746C43C9AC54A32BFEAC554 /* AccessoryKeepAlive.swift */,
 				9B802ED2DCEBB8FD41360C5C /* AccessoryLocationSession.swift */,
+				60609CC716166CB2DC6D7CAC /* AccessoryMotion.swift */,
 				021C5112F9A0AABD0F93BFA5 /* CredentialStore.swift */,
 				CD86F2E3B4330BC10F0ED7BB /* DevicePairingCoordinator.swift */,
 				9E1E4682F563B65F0333DE0E /* IAP2Link.swift */,
@@ -318,6 +332,7 @@
 		E82AF8D6E845E41CA71E0D34 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				D1EF48B21FAF139201D49C6A /* AccessoryShortcuts.swift */,
 				A25840ACC329A68D7E44CF1C /* CatLocApp.swift */,
 				732025C20EBBDEA6E8CFD7EE /* CatLocSettings.swift */,
 				FC83B4E4BCF4D06BBF515DAE /* Feedback.swift */,
@@ -444,6 +459,8 @@
 			files = (
 				F11CF69EF1E9B69264D660CA /* AccessoryKeepAlive.swift in Sources */,
 				89ED1F2472A2A23480F9BD3C /* AccessoryLocationSession.swift in Sources */,
+				A4B854004D84F410C6E539EF /* AccessoryMotion.swift in Sources */,
+				4B3A69442A57A619F9491BB2 /* AccessoryShortcuts.swift in Sources */,
 				A3AF773E667F0411AA9CF164 /* BackgroundKeepAlive.swift in Sources */,
 				E8BFA2A6CBE56B16BF06BADD /* CatLocApp.swift in Sources */,
 				C2F6A73943741D201F8986A8 /* CatLocSettings.swift in Sources */,
@@ -471,6 +488,7 @@
 				803314F71152EABDA71DE3B0 /* RLMFiSigner.m in Sources */,
 				37B98980A81802C2A62CFF7E /* RLPairingRecord.m in Sources */,
 				A9140077C7426ACD161FFFB1 /* RLTLSSocket.m in Sources */,
+				0F461A077C7975384F18A963 /* RLVirtualAccessoryTransport.m in Sources */,
 				F7BAF38C6404E9B74B75FE40 /* RelocTheme.swift in Sources */,
 				F415D59BA7F337390846EBFE /* RelocViewModel.swift in Sources */,
 				23AA6261456E2290AADDFD8D /* RemotePairingDiscovery.swift in Sources */,
@@ -521,6 +539,7 @@
 					"$(inherited)",
 					"\"Vendor\"",
 				);
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) CATLOC_DIRECT_ACCESSORY=1";
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -530,6 +549,7 @@
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -lidevice_ffi -lc++ -lz";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.catloc.ios;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CATLOC_DIRECT_ACCESSORY";
 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/Vendor/idevice";
 				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Accessory/ObjC/Reloc-Bridging-Header.h";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -615,6 +635,7 @@
 					"$(inherited)",
 					"\"Vendor\"",
 				);
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) CATLOC_DIRECT_ACCESSORY=1";
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -624,6 +645,7 @@
 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -lidevice_ffi -lc++ -lz";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.catloc.ios;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CATLOC_DIRECT_ACCESSORY";
 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/Vendor/idevice";
 				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Accessory/ObjC/Reloc-Bridging-Header.h";
 				TARGETED_DEVICE_FAMILY = "1,2";

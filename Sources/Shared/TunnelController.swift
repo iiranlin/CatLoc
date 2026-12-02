@@ -11,7 +11,7 @@ enum TunnelKind: String, CaseIterable, Identifiable {
 
 @MainActor
 final class TunnelController: ObservableObject {
-    @Published private(set) var kind = TunnelKind(rawValue: UserDefaults.standard.string(forKey: "catloc.tunnelKind") ?? "") ?? .builtIn
+    @Published private(set) var kind = TunnelController.savedKind
     @Published private(set) var address = TunnelConfig.targetIP
     @Published private(set) var internalStatus: NEVPNStatus = .invalid
     @Published private(set) var externalRoute = false
@@ -19,6 +19,14 @@ final class TunnelController: ObservableObject {
     @Published var message: String?
 
     private var manager: NETunnelProviderManager?
+    private static var savedKind: TunnelKind {
+        let defaults = UserDefaults.standard
+        if let value = defaults.string(forKey: "catloc.tunnelKind"), let kind = TunnelKind(rawValue: value) {
+            return kind
+        }
+        return .builtIn
+    }
+
     private var providerIdentifier: String {
         (Bundle.main.bundleIdentifier ?? "dev.catloc.ios") + ".CatLocTunnel"
     }

@@ -26,6 +26,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.catloc.ios
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CATLOC_DIRECT_ACCESSORY"
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) CATLOC_DIRECT_ACCESSORY=1"
         INFOPLIST_FILE: Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Resources/CatLoc.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Accessory/ObjC/Reloc-Bridging-Header.h
@@ -44,6 +46,7 @@ targets:
       - sdk: CoreLocation.framework
       - sdk: AVFoundation.framework
       - sdk: AVKit.framework
+      - sdk: AppIntents.framework
   CatLocTunnel:
     type: app-extension
     platform: iOS
@@ -55,6 +58,8 @@ targets:
       path: Tunnel/Info.plist
       properties:
         CFBundleDisplayName: CatLoc 隧道
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PacketTunnelProvider"

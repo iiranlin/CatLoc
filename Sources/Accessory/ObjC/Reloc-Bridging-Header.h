@@ -4,3 +4,4 @@
 #import "RLTLSSocket.h"
 #import "RLLockdownClient.h"
 #import "RLIAP2Wire.h"
+#import "RLVirtualAccessoryTransport.h"

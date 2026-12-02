@@ -5,33 +5,13 @@ import SwiftUI
 
 @MainActor
 public final class RelocViewModel: ObservableObject {
+    static let shared = RelocViewModel()
     public let store = CredentialStore()
     public let coreLocation = LiveCoreLocationMonitor()
     private let keepAlive = AccessoryKeepAlive()
     private let geocoder = CLGeocoder()
 
-    // MARK: - Loopback & Connection Settings
-    @Published public var host: String {
-        didSet {
-            store.host = host
-            invalidateDeviceConnection()
-        }
-    }
-    @Published public var remotePort: UInt16 {
-        didSet {
-            store.remotePort = remotePort
-            invalidateDeviceConnection()
-        }
-    }
-    @Published public var lockdownPort: UInt16 {
-        didSet {
-            store.lockdownPort = lockdownPort
-            invalidateDeviceConnection()
-        }
-    }
-    @Published public var serviceName: String {
-        didSet { store.serviceName = serviceName }
-    }
+    // MARK: - Accessory Settings
     @Published public var intervalSeconds: Double {
         didSet { store.intervalSeconds = intervalSeconds }
     }
@@ -43,9 +23,14 @@ public final class RelocViewModel: ObservableObject {
     }
     @Published public var backgroundKeepAliveEnabled: Bool {
         didSet {
+            guard backgroundKeepAliveEnabled != oldValue else { return }
             store.backgroundKeepAliveEnabled = backgroundKeepAliveEnabled
             if snapshot.isRunning {
-                keepAlive.start(useSilentAudio: backgroundKeepAliveEnabled)
+                if backgroundKeepAliveEnabled {
+                    keepAlive.start(useSilentAudio: false)
+                } else {
+                    keepAlive.stop()
+                }
             }
         }
     }
@@ -81,6 +66,14 @@ public final class RelocViewModel: ObservableObject {
     @Published public var pendingLocation: TargetLocation?
     @Published public var selectedPlaceName: String = "选中位置"
     @Published public var selectedPlaceAddress: String = ""
+    @Published var travelMode: TravelMode = .walk {
+        didSet { customPaceSeconds = nil }
+    }
+    @Published var customPaceSeconds: Int?
+    @Published private(set) var joystickActive = false
+    @Published private(set) var cruiseLocked = false
+    @Published private(set) var routeDistance: Double?
+    @Published private(set) var movingLocation: TargetLocation?
 
     // MARK: - Location history and recovery
     @Published public var interruptedSession: InterruptedSessionRecord?
@@ -88,12 +81,8 @@ public final class RelocViewModel: ObservableObject {
 
     // MARK: - Device Pairing & Verification State
     @Published public var pairingStatus: PairingStatus
-    @Published public var deviceUDID: String
-    @Published public var connectionVerified = false
     @Published public var isVerifyingConnection = false
-    @Published public var connectionCheckFailed = false
-    @Published public var deviceConnectionStatus = "请先配对这台 iPhone"
-    @Published public var discoveredDevicePort: UInt16?
+    @Published public var deviceConnectionStatus = "本机直连 · 尚未检测"
 
     // MARK: - Session & Diagnostics
     @Published public var snapshot = SessionSnapshot()
@@ -106,18 +95,30 @@ public final class RelocViewModel: ObservableObject {
         }
     }
 
-    private var savedPairing: SavedPairing?
     private var mfiSigner: RLMFiSigner?
     private var session: AccessoryLocationSession?
     private var jitterTimer: Timer?
     private var sessionID: UUID?
+    private(set) var sessionStartedAt: Date?
+    private var motionTask: Task<Void, Never>?
+    private var routePlayback: AccessoryRoutePlayback?
+    private var joystickVector = CGVector.zero
+    private var lastJoystickHeading: CGVector?
+    private var motionStartedAt = Date.distantPast
+    private var awaitingMotionFix = false
+
+    var currentTarget: TargetLocation { movingLocation ?? targetLocation }
+    var motionSpeed: Double {
+        if let customPaceSeconds { return 1_000 / Double(customPaceSeconds) }
+        return travelMode.baseSpeed
+    }
+    var motionPaceText: String {
+        let seconds = Int((1_000 / motionSpeed).rounded())
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
 
 
     public init() {
-        self.host = store.host
-        self.remotePort = store.remotePort
-        self.lockdownPort = store.lockdownPort
-        self.serviceName = store.serviceName
         self.intervalSeconds = store.intervalSeconds
         self.durationSeconds = store.durationSeconds
         self.gcj02CorrectionEnabled = store.gcj02CorrectionEnabled
@@ -127,14 +128,11 @@ public final class RelocViewModel: ObservableObject {
         self.mapStyle = store.mapStyle
         self.targetLocation = store.lastTargetLocation
         self.interruptedSession = store.loadInterruptedSession()
-        self.deviceUDID = store.deviceUDID
 
         self.mfiSigner = store.loadBundledMFiSigner()
 
-        let (pairing, pairStat) = store.loadPairing()
-        self.savedPairing = pairing
+        let (_, pairStat) = store.loadPairing()
         self.pairingStatus = pairStat
-        self.deviceConnectionStatus = pairStat.isLoaded ? "配对记录已保存，等待连接验证" : "请先配对这台 iPhone"
 
         self.keepAlive.onDiagnostic = { [weak self] event, details in
             guard let self else { return }
@@ -170,7 +168,7 @@ public final class RelocViewModel: ObservableObject {
     }
 
     public var activeMapCoordinate: CLLocationCoordinate2D {
-        toMapCoordinate(CLLocationCoordinate2D(latitude: targetLocation.latitude, longitude: targetLocation.longitude))
+        toMapCoordinate(currentTarget.coordinate)
     }
 
     public var pendingMapCoordinate: CLLocationCoordinate2D? {
@@ -218,6 +216,7 @@ public final class RelocViewModel: ObservableObject {
 
     public func applyPendingLocationUpdate() {
         guard let pending = pendingLocation else { return }
+        stopMotion()
         targetLocation = pending
         pendingLocation = nil
         onLocationUsed?(selectedPlaceName, targetLocation)
@@ -266,9 +265,184 @@ public final class RelocViewModel: ObservableObject {
 
     private func pushLocationToSession() {
         let outgoing = microJitterEnabled
-            ? CoordinateTransform.applyMicroJitter(to: targetLocation)
-            : targetLocation
+            && currentTarget.speedKnots == 0
+            ? CoordinateTransform.applyMicroJitter(to: currentTarget)
+            : currentTarget
         session?.locationBox.set(outgoing)
+    }
+
+    // MARK: - Accessory motion
+
+    func startJoystick(at location: TargetLocation?) {
+        let origin = (snapshot.isRunning ? currentTarget : location)
+            ?? coreLocation.freshSample().map {
+                TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude)
+            }
+        guard let origin else {
+            alertMessage = "请先在地图选点或开始定位，再启用摇杆。"
+            return
+        }
+        guard prepareMotion(at: origin, label: "摇杆起点") else { return }
+        joystickActive = true
+        startMotionTicks()
+    }
+
+    func updateJoystick(_ vector: CGVector) {
+        guard joystickActive, vector != .zero || !cruiseLocked else { return }
+        joystickVector = vector
+        if hypot(vector.dx, vector.dy) > 0.08 { lastJoystickHeading = vector }
+    }
+
+    func toggleCruise() {
+        guard joystickActive else { return }
+        if cruiseLocked {
+            cruiseLocked = false
+            joystickVector = .zero
+        } else if hypot(joystickVector.dx, joystickVector.dy) > 0.08 {
+            cruiseLocked = true
+        } else if let lastJoystickHeading {
+            joystickVector = lastJoystickHeading
+            cruiseLocked = true
+        } else {
+            alertMessage = "请先推动摇杆，再锁定航向。"
+        }
+    }
+
+    func followRoute(_ coordinates: [CLLocationCoordinate2D], options: AccessoryRouteOptions) {
+        guard let route = AccessoryRoutePlayback(coordinates, options: options) else {
+            alertMessage = "路线需要至少两个不同的有效坐标。"
+            return
+        }
+        let coordinate = route.coordinate
+        let origin = TargetLocation(latitude: coordinate.latitude, longitude: coordinate.longitude, altitude: currentTarget.altitude)
+        guard prepareMotion(at: origin, label: "路线起点") else { return }
+        routePlayback = route
+        routeDistance = 0
+        startMotionTicks()
+    }
+
+    func restoreRoutePace(_ route: SavedRoute) {
+        if let mode = route.travelMode { travelMode = mode }
+        customPaceSeconds = route.paceSeconds
+    }
+
+    private func prepareMotion(at location: TargetLocation, label: String) -> Bool {
+        guard !snapshot.isRunning || snapshot.mode == .send else {
+            alertMessage = "请先结束外设协议检测。"
+            return false
+        }
+        stopMotion()
+        var origin = location
+        origin.speedKnots = 0
+        if snapshot.isRunning {
+            pendingLocation = nil
+            targetLocation = origin
+            selectedPlaceName = label
+            persistRecoveryRecord()
+        } else {
+            selectWGSLocation(origin, name: label)
+            start(mode: .send)
+        }
+        guard snapshot.isRunning else { return false }
+        motionStartedAt = .now
+        awaitingMotionFix = true
+        return true
+    }
+
+    private func startMotionTicks() {
+        motionTask = Task { [weak self] in
+            let clock = ContinuousClock()
+            var previous = clock.now
+            while !Task.isCancelled {
+                do { try await clock.sleep(for: .milliseconds(250)) } catch { return }
+                let now = clock.now
+                let duration = previous.duration(to: now).components
+                let seconds = Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+                previous = now
+                guard let self else { return }
+                self.stepMotion(seconds: min(seconds, 1))
+            }
+        }
+    }
+
+    private func stepMotion(seconds: Double) {
+        guard snapshot.isRunning else {
+            clearMotion()
+            return
+        }
+        let current = currentTarget
+        guard snapshot.lastError == nil, !snapshot.activeSentences.isEmpty,
+              let fix = coreLocation.freshSample(since: motionStartedAt),
+              fix.isProducedByAccessory == true else {
+            awaitingMotionFix = true
+            parkMotion()
+            return
+        }
+        if awaitingMotionFix {
+            let actual = CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)
+            guard MotionGeometry.distance(actual, current.coordinate) <= 50 else { return }
+            awaitingMotionFix = false
+        }
+
+        let destination: CLLocationCoordinate2D
+        let speed: Double
+        let bearing: Double
+        if var route = routePlayback {
+            route.advance(meters: motionSpeed * seconds)
+            routePlayback = route
+            routeDistance = route.traveled
+            destination = route.coordinate
+            speed = route.completed ? 0 : motionSpeed
+            bearing = MotionGeometry.bearing(from: current.coordinate, to: destination)
+        } else {
+            let magnitude = hypot(joystickVector.dx, joystickVector.dy)
+            guard magnitude > 0.08 else {
+                parkMotion()
+                return
+            }
+            speed = motionSpeed * (cruiseLocked ? 1 : min(1, magnitude))
+            bearing = (atan2(joystickVector.dx, -joystickVector.dy) * 180 / .pi + 360)
+                .truncatingRemainder(dividingBy: 360)
+            destination = MotionGeometry.move(current.coordinate, bearing: bearing, meters: speed * seconds)
+        }
+        movingLocation = TargetLocation(
+            latitude: destination.latitude, longitude: destination.longitude, altitude: current.altitude,
+            speedKnots: speed / 0.514444, courseDegrees: bearing
+        )
+        if routePlayback?.completed == true {
+            stopMotion()
+            appendEvent(ProtocolEvent(name: "route_completed", detail: "路线播放已结束，当前位置已保留"))
+        } else {
+            pushLocationToSession()
+        }
+    }
+
+    private func parkMotion() {
+        guard var location = movingLocation, location.speedKnots > 0 else { return }
+        location.speedKnots = 0
+        movingLocation = location
+        pushLocationToSession()
+    }
+
+    func stopMotion() {
+        let location = movingLocation
+        clearMotion()
+        guard var location, snapshot.isRunning else { return }
+        location.speedKnots = 0
+        targetLocation = location
+        persistRecoveryRecord()
+    }
+
+    private func clearMotion() {
+        motionTask?.cancel()
+        motionTask = nil
+        routePlayback = nil
+        if routeDistance != nil { routeDistance = nil }
+        if movingLocation != nil { movingLocation = nil }
+        if joystickActive { joystickActive = false }
+        if cruiseLocked { cruiseLocked = false }
+        joystickVector = .zero
+        lastJoystickHeading = nil
     }
 
     // MARK: - Interrupted Session Recovery
@@ -299,106 +473,49 @@ public final class RelocViewModel: ObservableObject {
         store.saveInterruptedSession(rec)
     }
 
-    // MARK: - Device Pairing & Loopback Verification
-
-    public func invalidateDeviceConnection() {
-        connectionVerified = false
-        discoveredDevicePort = nil
-        connectionCheckFailed = false
-        deviceConnectionStatus = pairingStatus.isLoaded ? "配对记录已保存，等待连接验证" : "请先配对这台 iPhone"
-    }
+    // MARK: - Developer Pairing for Virtual Mode
 
     func startDevicePairing(onRemotePairing: @escaping (Data) throws -> Void) {
         guard !snapshot.isRunning, !isVerifyingConnection else { return }
         DevicePairingCoordinator.shared.start { [weak self] rawRecord, hostIRK, udid in
-            guard let self else { return }
+            guard let self else { throw CancellationError() }
             let saved = try self.store.saveOnDevicePairedIdentity(rawRecord, hostIRK: hostIRK, udid: udid)
             self.reloadPairing()
-            self.invalidateDeviceConnection()
             if case .remotePairing(let normalized, _) = saved {
                 try onRemotePairing(normalized)
             }
-            self.testConnection(silent: true)
         }
     }
 
     func importDiscoveredPairing() -> Data? {
         guard !snapshot.isRunning, !DevicePairingCoordinator.shared.isRunning,
-              let discovered = store.importDiscoveredPairingInDocuments() else { return nil }
+              case .remotePairing(let data, _)? = store.loadPairing().0 ?? store.importDiscoveredPairingInDocuments() else {
+            return nil
+        }
         reloadPairing()
-        invalidateDeviceConnection()
-        appendEvent(ProtocolEvent(name: "pairing_auto_imported", detail: "{\"event\":\"pairing_auto_imported\"}"))
-        if case .remotePairing(let data, _) = discovered { return data }
-        return nil
+        return data
     }
 
-    public func verifyConnectionIfNeeded() async {
-        guard pairingStatus.isLoaded,
-              !connectionVerified,
-              !isVerifyingConnection,
-              !snapshot.isRunning,
-              !DevicePairingCoordinator.shared.isRunning else {
-            return
-        }
-        testConnection(silent: true)
-    }
-
-    public func testConnection(silent: Bool = false) {
+    public func testConnection() {
         guard !isVerifyingConnection, !snapshot.isRunning else { return }
-        guard let pairing = savedPairing else {
-            deviceConnectionStatus = "请先配对这台 iPhone 或导入配对文件"
-            return
-        }
-
-        let currentHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let currentRemotePort = remotePort
-        let currentLockdownPort = lockdownPort
-
+        #if targetEnvironment(simulator)
+        alertMessage = "本机外设检测需要在真实 iPhone 上运行。"
+        #else
         isVerifyingConnection = true
-        connectionVerified = false
-        connectionCheckFailed = false
-        deviceConnectionStatus = "正在发现服务并验证配对身份…"
-
+        deviceConnectionStatus = "正在检测本机外设端点…"
         Task {
             defer { isVerifyingConnection = false }
             do {
-                let result = try await AccessoryLocationSession.verifyConnection(
-                    host: currentHost,
-                    remotePort: currentRemotePort,
-                    lockdownPort: currentLockdownPort,
-                    pairing: pairing
-                )
-                guard self.host.trimmingCharacters(in: .whitespacesAndNewlines) == currentHost,
-                      self.remotePort == currentRemotePort,
-                      self.lockdownPort == currentLockdownPort else {
-                    self.invalidateDeviceConnection()
-                    return
-                }
-                if !result.udid.isEmpty {
-                    self.deviceUDID = result.udid
-                    self.store.deviceUDID = result.udid
-                }
-                self.discoveredDevicePort = result.port
-                self.connectionVerified = true
-                self.deviceConnectionStatus = "设备身份与回环连接已验证"
-                self.appendEvent(ProtocolEvent(
-                    name: "connection_verified",
-                    detail: "{\"event\":\"connection_verified\",\"port\":\(result.port),\"service\":\"\(result.carkitService ?? "lockdown")\"}"
-                ))
+                try await AccessoryLocationSession.verifyConnection()
+                deviceConnectionStatus = "本机外设端点可用"
+                appendEvent(ProtocolEvent(name: "virtual_accessory_verified", detail: "本机外设 iAP2 握手成功"))
             } catch {
-                self.connectionVerified = false
-                self.connectionCheckFailed = true
-                self.deviceConnectionStatus = error.localizedDescription
-                self.appendEvent(ProtocolEvent(
-                    name: "connection_check_failed",
-                    detail: "{\"event\":\"connection_check_failed\",\"detail\":\"\(error.localizedDescription)\"}",
-                    isError: true
-                ))
-                if !silent {
-                    self.alertMessage = error.localizedDescription
-                }
+                deviceConnectionStatus = error.localizedDescription
+                appendEvent(ProtocolEvent(name: "virtual_accessory_check_failed", detail: error.localizedDescription, isError: true))
+                alertMessage = error.localizedDescription
             }
         }
+        #endif
     }
 
     // MARK: - Location Injection Session
@@ -412,10 +529,6 @@ public final class RelocViewModel: ObservableObject {
         #if targetEnvironment(simulator)
         alertMessage = "外设定位需要在真实 iPhone 上运行。"
         #else
-        guard let pairing = savedPairing else {
-            alertMessage = "请先在设置中完成设备配对，并连接内置或外置隧道。"
-            return
-        }
         guard let mfiSigner else {
             alertMessage = "未找到有效的 MFi 证书及私钥，请检查本地构建资源。"
             return
@@ -435,19 +548,16 @@ public final class RelocViewModel: ObservableObject {
         }
 
         let config = SessionConfiguration(
-            host: host.trimmingCharacters(in: .whitespacesAndNewlines),
-            remotePort: remotePort,
-            lockdownPort: lockdownPort,
-            serviceName: serviceName.trimmingCharacters(in: .whitespacesAndNewlines),
             mode: mode,
             intervalSeconds: intervalSeconds,
             durationSeconds: mode == .probe ? max(20.0, durationSeconds) : durationSeconds
         )
 
-        keepAlive.start(useSilentAudio: backgroundKeepAliveEnabled)
+        if backgroundKeepAliveEnabled { keepAlive.start(useSilentAudio: false) }
 
         let id = UUID()
         sessionID = id
+        sessionStartedAt = .now
         snapshot = SessionSnapshot()
         snapshot.isRunning = true
         snapshot.mode = mode
@@ -465,6 +575,8 @@ public final class RelocViewModel: ObservableObject {
                     guard let self, self.sessionID == id else { return }
                     self.snapshot = snap
                     if !snap.isRunning {
+                        self.clearMotion()
+                        self.sessionStartedAt = nil
                         self.stopJitterTimer()
                         self.keepAlive.stop()
                     }
@@ -478,12 +590,7 @@ public final class RelocViewModel: ObservableObject {
             }
         )
         self.session = newSession
-        newSession.start(
-            configuration: config,
-            pairing: pairing,
-            discoveredRemotePort: discoveredDevicePort,
-            mfiSigner: mfiSigner
-        )
+        newSession.start(configuration: config, mfiSigner: mfiSigner)
         #endif
     }
 
@@ -492,7 +599,9 @@ public final class RelocViewModel: ObservableObject {
             appendEvent(ProtocolEvent(name: "stopped", detail: "停止外设定位"))
         }
         stopJitterTimer()
+        clearMotion()
         sessionID = nil
+        sessionStartedAt = nil
         session?.stop()
         session = nil
         snapshot.isRunning = false
@@ -504,16 +613,13 @@ public final class RelocViewModel: ObservableObject {
     // MARK: - Pairing & Places Management
 
     public func reloadPairing() {
-        let (pairing, pairStat) = store.loadPairing()
-        self.savedPairing = pairing
+        let (_, pairStat) = store.loadPairing()
         self.pairingStatus = pairStat
-        self.deviceUDID = store.deviceUDID
     }
 
     public func removePairingFile() {
         store.removePairingFile()
         reloadPairing()
-        invalidateDeviceConnection()
     }
 
     private func appendEvent(_ event: ProtocolEvent) {

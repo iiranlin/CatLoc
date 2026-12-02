@@ -1,5 +1,6 @@
 import CoreLocation
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension TargetLocation {
     var coordinate: CLLocationCoordinate2D {
@@ -9,56 +10,115 @@ extension TargetLocation {
 
 struct CatLocPlaces: View {
     @EnvironmentObject private var virtual: SpoofSession
+    @EnvironmentObject private var feedback: CatLocFeedback
     @Environment(\.dismiss) private var dismiss
     @State private var editing: SavedPlace?
-    @State private var name = ""
+    @State private var search = ""
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var document: LocationBackupDocument?
 
     let select: (SavedPlace) -> Void
+    let selectRoute: (SavedRoute) -> Void
+
+    private var favoriteGroups: [String: [SavedPlace]] {
+        Dictionary(grouping: virtual.favorites.filter { place in
+            search.isEmpty || [place.name, place.group, place.note].compactMap { $0 }
+                .contains(where: { $0.localizedCaseInsensitiveContains(search) })
+        }, by: { $0.group ?? "" })
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("收藏") {
-                    if virtual.favorites.isEmpty {
+                let groups = favoriteGroups
+                if virtual.favorites.isEmpty {
+                    Section("收藏") {
                         Text("可在地图上收藏选中的地点。").foregroundStyle(.secondary)
                     }
-                    ForEach(virtual.favorites) { place in
-                        row(place)
-                            .swipeActions {
-                                Button("删除", role: .destructive) { virtual.removeFavorite(place) }
-                                Button("重命名") {
-                                    name = place.name
-                                    editing = place
+                }
+                ForEach(groups.keys.sorted(), id: \.self) { group in
+                    Section(group.isEmpty ? "收藏" : group) {
+                        ForEach(groups[group, default: []]) { place in
+                            row(place)
+                                .swipeActions {
+                                    Button("删除", role: .destructive) { virtual.removeFavorite(place) }
+                                    Button("编辑") { editing = place }
                                 }
-                            }
+                        }
                     }
                 }
-                Section("最近使用") {
-                    if virtual.recents.isEmpty {
-                        Text("开始定位后，使用过的地点会显示在这里。").foregroundStyle(.secondary)
+                Section("收藏路线") {
+                    ForEach(virtual.savedRoutes.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { route in
+                        Button { selectRoute(route) } label: {
+                            Label(route.name, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        }
+                        .swipeActions {
+                            Button("删除", role: .destructive) { virtual.removeRoute(route) }
+                        }
                     }
-                    ForEach(virtual.recents) { place in
-                        row(place)
-                            .swipeActions {
-                                Button("删除", role: .destructive) { virtual.removeRecent(place) }
-                            }
+                    if virtual.savedRoutes.isEmpty && search.isEmpty {
+                        Text("在「路线与 GPX」中保存当前路线。").foregroundStyle(.secondary)
+                    }
+                }
+                if search.isEmpty {
+                    Section("最近使用") {
+                        if virtual.recents.isEmpty {
+                            Text("开始定位后，使用过的地点会显示在这里。").foregroundStyle(.secondary)
+                        }
+                        ForEach(virtual.recents) { place in
+                            row(place)
+                                .swipeActions {
+                                    Button("删除", role: .destructive) { virtual.removeRecent(place) }
+                                }
+                        }
                     }
                 }
             }
             .navigationTitle("收藏与最近使用")
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, prompt: "搜索收藏地点与路线")
             .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu("备份", systemImage: "archivebox") {
+                        Button("导入备份", systemImage: "square.and.arrow.down") { importing = true }
+                        Button("导出备份", systemImage: "square.and.arrow.up", action: exportBackup)
+                            .disabled(virtual.favorites.isEmpty && virtual.savedRoutes.isEmpty)
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
-            .alert(
-                "重命名收藏",
-                isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
-                presenting: editing
-            ) { place in
-                TextField("名称", text: $name)
-                Button("取消", role: .cancel) {}
-                Button("保存") { virtual.renameFavorite(place, to: name) }
+            .sheet(item: $editing) { place in
+                FavoriteEditor(place: place) { updated in
+                    if virtual.updateFavorite(updated, replacing: place.id) {
+                        editing = nil
+                    } else {
+                        feedback.show("该坐标已在收藏中。")
+                    }
+                }
+                .catLocAlert(feedback)
             }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+                do {
+                    try virtual.importLocationBackup(result.get())
+                    feedback.show("收藏与路线已合并。")
+                } catch {
+                    feedback.show(error.localizedDescription)
+                }
+            }
+            .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "CatLoc-收藏与路线") {
+                if case .failure(let error) = $0 { feedback.show(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func exportBackup() {
+        do {
+            let backup = LocationBackup(favorites: virtual.favorites, routes: virtual.savedRoutes)
+            document = LocationBackupDocument(data: try JSONEncoder().encode(backup))
+            exporting = true
+        } catch {
+            feedback.show(error.localizedDescription)
         }
     }
 
@@ -69,11 +129,74 @@ struct CatLocPlaces: View {
                 Text(String(format: "%.5f, %.5f", place.latitude, place.longitude))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
+                if let note = place.note, !note.isEmpty {
+                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct LocationBackupDocument: FileDocument {
+    static let readableContentTypes: [UTType] = [.json]
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+private struct FavoriteEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var feedback: CatLocFeedback
+    @State var place: SavedPlace
+    let save: (SavedPlace) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("名称", text: $place.name)
+                TextField("分组", text: optionalText($place.group))
+                TextField("备注", text: optionalText($place.note), axis: .vertical)
+                TextField("纬度", value: $place.latitude, format: .number.precision(.fractionLength(0...7)))
+                    .keyboardType(.numbersAndPunctuation)
+                TextField("经度", value: $place.longitude, format: .number.precision(.fractionLength(0...7)))
+                    .keyboardType(.numbersAndPunctuation)
+                TextField("海拔（米）", value: $place.altitude, format: .number)
+                    .keyboardType(.numbersAndPunctuation)
+            }
+            .navigationTitle("编辑收藏")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        place.name = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !place.name.isEmpty, CLLocationCoordinate2DIsValid(place.coordinate),
+                              place.altitude?.isFinite != false else {
+                            feedback.show("请填写名称和有效的坐标。")
+                            return
+                        }
+                        save(place)
+                    }
+                }
+            }
+        }
+    }
+
+    private func optionalText(_ field: Binding<String?>) -> Binding<String> {
+        Binding(get: { field.wrappedValue ?? "" }, set: { value in
+            field.wrappedValue = value.isEmpty ? nil : value
+        })
     }
 }
 

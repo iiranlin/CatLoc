@@ -18,7 +18,7 @@ enum LocationEngineError: LocalizedError {
         switch self {
         case .invalidIP: return "隧道 IP 地址无效，请检查设置。"
         case .pairingRead: return "无法读取远程配对记录，请重新配对或导入 RPPairing 文件。"
-        case .tunnelCreate: return "无法打开开发者隧道，请确认所选隧道已连接，并先使用 Wi-Fi。"
+        case .tunnelCreate: return "请连接 wifi 或者开启飞行模式保持断网状态，始终不行请重启手机重试"
         case .remoteServer: return "隧道已连接，但设备服务握手失败。"
         case .simulationCreate: return "无法打开系统的开发者定位服务。"
         case .locationSet: return "发送虚拟模式的坐标失败。"

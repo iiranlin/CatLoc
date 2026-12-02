@@ -1,18 +1,23 @@
 import CoreLocation
 import SwiftUI
+import UIKit
 
 struct LocationControls: View {
     @EnvironmentObject private var virtual: SpoofSession
     @EnvironmentObject private var pairing: PairingStore
+    @EnvironmentObject private var tunnel: TunnelController
     @EnvironmentObject private var accessory: RelocViewModel
     @EnvironmentObject private var feedback: CatLocFeedback
     @ObservedObject private var devicePairing = DevicePairingCoordinator.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var eventsExpanded = false
+    @State private var showRefreshGuide = false
+    @State private var showPaceEditor = false
+    @State private var paceInput = ""
 
     let mode: LocationMode
     let selection: SavedPlace?
-    let monitor: LiveCoreLocationMonitor
+    @ObservedObject var monitor: LiveCoreLocationMonitor
     let openPlaces: () -> Void
     let stopAccessory: () -> Void
 
@@ -22,7 +27,10 @@ struct LocationControls: View {
             return accessory.snapshot.lastError == nil ? "待开始" : "连接中断"
         }
         if accessory.snapshot.mode == .probe { return "正在检测外设" }
-        if accessory.snapshot.packetsAcknowledged > 0 { return "外设定位运行中" }
+        if accessory.snapshot.packetsAcknowledged > 0 {
+            let sample = monitor.freshSample(since: accessory.sessionStartedAt ?? .distantPast)
+            return sample?.isProducedByAccessory == true ? "系统已采用外设位置" : "等待系统采用外设位置"
+        }
         return "正在连接外设"
     }
 
@@ -39,7 +47,7 @@ struct LocationControls: View {
 
     private var accessoryTarget: TargetLocation? {
         selection.map {
-            TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude ?? accessory.targetLocation.altitude)
+            TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude ?? accessory.currentTarget.altitude)
         }
     }
 
@@ -50,6 +58,18 @@ struct LocationControls: View {
                     .frame(width: 148, height: 148)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            if mode == .accessory, accessory.joystickActive {
+                VStack(alignment: .trailing, spacing: 4) {
+                    JoystickPad(accent: mode.accent, onChange: accessory.updateJoystick)
+                        .frame(width: 148, height: 148)
+                    Button(accessory.cruiseLocked ? "解除巡航" : "锁定航向", systemImage: accessory.cruiseLocked ? "lock.open" : "lock") {
+                        accessory.toggleCruise()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
 
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -58,13 +78,36 @@ struct LocationControls: View {
                     Text(coordinateLabel)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
-                    LiveSourceFlags(monitor: monitor)
+                    LiveSourceFlags(
+                        monitor: monitor,
+                        accessorySessionStartedAt: mode == .accessory && accessory.snapshot.isRunning && accessory.snapshot.mode == .send
+                            ? accessory.sessionStartedAt : nil,
+                        openRefreshGuide: { showRefreshGuide = true }
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 eventsDisclosure
 
-                if mode == .virtual { travelModes }
+                travelModes
+                if mode == .accessory {
+                    HStack {
+                        Button {
+                            paceInput = accessory.motionPaceText
+                            showPaceEditor = true
+                        } label: {
+                            Label("\(accessory.motionPaceText) 分/公里", systemImage: "speedometer")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .accessibilityHint("自定义配速")
+                        if let distance = accessory.routeDistance {
+                            Spacer()
+                            Text("\(distance / 1_000, format: .number.precision(.fractionLength(2))) 公里")
+                                .font(.caption.monospacedDigit())
+                                .accessibilityLabel("路线已行进里程")
+                        }
+                    }
+                }
 
                 HStack(spacing: 8) {
                     tool("star", title: "收藏与最近使用", action: openPlaces)
@@ -77,7 +120,20 @@ struct LocationControls: View {
                                 virtual.stopJoystick()
                             } else {
                                 virtual.pin = selection?.coordinate
-                                virtual.startJoystick(pairing: pairing)
+                                virtual.startJoystick(pairing: pairing, tunnel: tunnel)
+                            }
+                        }
+                    } else if accessory.routeDistance != nil {
+                        tool("pause.circle", title: "结束路线移动") { accessory.stopMotion() }
+                    } else {
+                        tool(
+                            accessory.joystickActive ? "gamecontroller.fill" : "gamecontroller",
+                            title: accessory.joystickActive ? "关闭外设摇杆" : "开启外设摇杆"
+                        ) {
+                            if accessory.joystickActive {
+                                accessory.stopMotion()
+                            } else {
+                                accessory.startJoystick(at: accessoryTarget)
                             }
                         }
                     }
@@ -87,15 +143,11 @@ struct LocationControls: View {
                             primary("停止定位", icon: "stop.fill", destructive: true) { virtual.stop() }
                         } else {
                             primary("开始定位", icon: "location.fill") {
-                                guard let coordinate = selection?.coordinate else {
-                                    virtual.lastError = "请先在地图选点或输入坐标。"
-                                    return
-                                }
-                                virtual.teleport(to: coordinate, pairing: pairing)
+                                virtual.teleport(to: selection?.coordinate, pairing: pairing, tunnel: tunnel)
                             }
                         }
                     } else if accessory.snapshot.isRunning {
-                        if let target = accessoryTarget, target != accessory.targetLocation, accessory.snapshot.mode == .send {
+                        if let target = accessoryTarget, target != accessory.currentTarget, accessory.snapshot.mode == .send {
                             primary("更新位置", icon: "location.fill") {
                                 accessory.selectWGSLocation(target, name: selection?.name)
                                 accessory.applyPendingLocationUpdate()
@@ -134,6 +186,22 @@ struct LocationControls: View {
         }
         .frame(maxWidth: 540)
         .disabled(devicePairing.isRunning)
+        .sheet(isPresented: $showRefreshGuide, onDismiss: PairingPiPPresenter.locationRefresh.teardown) {
+            AccessoryLocationRefreshGuide(monitor: monitor)
+                .presentationDetents([.medium, .large])
+        }
+        .onChange(of: accessory.snapshot.isRunning) { _, running in
+            if !running { showRefreshGuide = false }
+        }
+        .alert("自定义配速", isPresented: $showPaceEditor) {
+            TextField("例如 6:30", text: $paceInput)
+                .keyboardType(.numbersAndPunctuation)
+            Button("使用预设") { accessory.customPaceSeconds = nil }
+            Button("取消", role: .cancel) {}
+            Button("保存", action: savePace)
+        } message: {
+            Text("输入每公里用时，格式为分:秒。")
+        }
     }
 
     private var eventsDisclosure: some View {
@@ -198,7 +266,8 @@ struct LocationControls: View {
         case "identification_accepted": return "外设识别成功"
         case "authentication_succeeded": return "外设认证成功"
         case "location_requested": return "系统请求外设定位"
-        case "location_link_acknowledged": return "系统已确认定位数据"
+        case "location_link_acknowledged": return "外设通道已收到定位数据"
+        case "route_completed": return event.detail
         case "reconnecting": return "正在重连外设"
         case "stopped", "location_stopped": return "停止外设定位"
         case "finished": return "外设会话结束"
@@ -210,21 +279,37 @@ struct LocationControls: View {
     private var travelModes: some View {
         HStack(spacing: 6) {
             ForEach(TravelMode.allCases) { type in
-                let selected = type == virtual.travelMode
+                let selected = mode == .virtual ? type == virtual.travelMode : type == accessory.travelMode && accessory.customPaceSeconds == nil
                 Button {
-                    virtual.travelMode = type
+                    if mode == .virtual {
+                        virtual.travelMode = type
+                    } else {
+                        accessory.travelMode = type
+                    }
                 } label: {
                     Image(systemName: type.icon)
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? .white : .primary)
-                        .background(selected ? AnyShapeStyle(LocusTheme.ink) : AnyShapeStyle(.quaternary), in: Capsule())
+                        .background(selected ? AnyShapeStyle(mode == .virtual ? LocusTheme.ink : RelocTheme.accentDeep) : AnyShapeStyle(.quaternary), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(type.title)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+    }
+
+    private func savePace() {
+        let parts = paceInput.replacingOccurrences(of: "：", with: ":")
+            .trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, let minutes = Int(parts[0]), let seconds = Int(parts[1]),
+              (0...60).contains(minutes), (0...59).contains(seconds),
+              (30...3_600).contains(minutes * 60 + seconds) else {
+            feedback.show("请输入 0:30 至 60:00 之间的配速。")
+            return
+        }
+        accessory.customPaceSeconds = minutes * 60 + seconds
     }
 
     private func tool(_ icon: String, title: String, action: @escaping () -> Void) -> some View {
@@ -253,32 +338,38 @@ struct LocationControls: View {
 
 private struct LiveSourceFlags: View {
     @ObservedObject var monitor: LiveCoreLocationMonitor
+    let accessorySessionStartedAt: Date?
+    let openRefreshGuide: () -> Void
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let sample = freshSample(at: context.date)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    flag("虚拟", value: sample?.isSimulatedBySoftware)
-                    flag("外设", value: sample?.isProducedByAccessory)
-                    status(sample)
-                }
-                VStack(alignment: .leading, spacing: 4) {
+            let sample = monitor.freshSample(at: context.date)
+            VStack(alignment: .leading, spacing: 4) {
+                ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
                         flag("虚拟", value: sample?.isSimulatedBySoftware)
                         flag("外设", value: sample?.isProducedByAccessory)
+                        status(sample)
                     }
-                    status(sample)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            flag("虚拟", value: sample?.isSimulatedBySoftware)
+                            flag("外设", value: sample?.isProducedByAccessory)
+                        }
+                        status(sample)
+                    }
+                }
+                if let startedAt = accessorySessionStartedAt, let sample,
+                   sample.timestamp >= startedAt, context.date.timeIntervalSince(startedAt) >= 5,
+                   sample.isProducedByAccessory == false {
+                    Button("刷新定位服务", systemImage: "location.circle") {
+                        openRefreshGuide()
+                    }
+                    .buttonStyle(.bordered)
+                    .font(.caption.weight(.semibold))
                 }
             }
         }
-    }
-
-    private func freshSample(at now: Date) -> LiveLocationTelemetry? {
-        guard monitor.authorizationStatus == .authorizedAlways || monitor.authorizationStatus == .authorizedWhenInUse,
-              let latest = monitor.latest,
-              now.timeIntervalSince(latest.timestamp) <= 15 else { return nil }
-        return latest
     }
 
     @ViewBuilder
@@ -301,5 +392,46 @@ private struct LiveSourceFlags: View {
             .padding(.vertical, 3)
             .background(tint.opacity(0.13), in: Capsule())
             .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+private struct AccessoryLocationRefreshGuide: View {
+    @ObservedObject var monitor: LiveCoreLocationMonitor
+    @ObservedObject private var floatingGuide = PairingPiPPresenter.locationRefresh
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("系统当前仍在使用本机定位。保持 CatLoc 的外设会话运行，再按以下步骤重新检查。")
+                    Label("在系统设置中打开「隐私与安全性 → 定位服务」。", systemImage: "1.circle")
+                    Label("关闭「定位服务」，等待 7 秒后重新开启。", systemImage: "2.circle")
+                    Label("返回 CatLoc，查看「外设」是否变为 true。", systemImage: "3.circle")
+                }
+                Section {
+                    if floatingGuide.isSupported {
+                        Button(floatingGuide.isActive ? "关闭画中画提示" : "显示画中画提示", systemImage: "pip") {
+                            floatingGuide.toggleLocationRefresh(monitor: monitor)
+                        }
+                    }
+                    if let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Button("打开 CatLoc 设置", systemImage: "gearshape") { openURL(settings) }
+                    }
+                    Button("重新读取定位", systemImage: "location.circle") {
+                        monitor.requestAndStart()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("刷新定位服务")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
     }
 }
