@@ -57,5 +57,8 @@ CatLoc 的主应用以 **GNU Affero General Public License v3.0（AGPL-3.0-only�
 - **LocalDevVPN（SideStore Team），StosVPN License。** `CatLocTunnel` 使用并改编了 LocalDevVPN 的回环隧道代码。分发时须保留原版权及许可声明、显著注明原项目和作者，并明确说明使用了上游代码。使用相同或近似名称或品牌再分发、重新冠名或发布整个上游项目或其高度相似的复制品，需要取得明确书面许可。[LocalDevVPN 上游](https://github.com/jkcoxson/LocalDevVPN) · [StosVPN License 正文](Licenses/LocalDevVPN.txt)
 
 整包分发须同时满足适用的许可条款。若各项义务无法同时满足，AGPL 第 12 条禁止分发受其约束的作品。[AGPL 正文](LICENSE)
+社区与致谢
 
+## 社区与致谢
+感谢 [LINUX DO](https://linux.do) 社区提供开放、友善的技术交流平台。
 
