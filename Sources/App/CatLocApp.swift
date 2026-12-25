@@ -3,21 +3,39 @@ import NetworkExtension
 import SwiftUI
 
 enum LocationMode: String, CaseIterable, Identifiable {
-    case virtual, accessory
+    case virtual, accessory, mitm
     static let storageKey = "catloc.locationMode"
 
     static var allCases: [Self] {
         #if CATLOC_DIRECT_ACCESSORY
-        [.accessory, .virtual]
+        [.accessory, .virtual, .mitm]
         #else
-        [.virtual]
+        [.virtual, .mitm]
         #endif
     }
 
     var id: Self { self }
-    var title: String { self == .virtual ? "虚拟" : "外设" }
-    var icon: String { self == .virtual ? "location.fill" : "antenna.radiowaves.left.and.right" }
-    var accent: Color { self == .virtual ? LocusTheme.accent : RelocTheme.accent }
+    var title: String {
+        switch self {
+        case .virtual: return "虚拟"
+        case .accessory: return "外设"
+        case .mitm: return "MITM"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .virtual: return "location.fill"
+        case .accessory: return "antenna.radiowaves.left.and.right"
+        case .mitm: return "shield.lefthalf.filled"
+        }
+    }
+    var accent: Color {
+        switch self {
+        case .virtual: return LocusTheme.accent
+        case .accessory: return RelocTheme.accent
+        case .mitm: return LocusTheme.accentSecondary
+        }
+    }
 }
 
 struct MapFocus {
@@ -31,6 +49,7 @@ struct CatLocApp: App {
     @StateObject private var accessory = RelocViewModel.shared
     @StateObject private var pairing = PairingStore()
     @StateObject private var tunnel = TunnelController()
+    @StateObject private var mitm = MitmSessionCoordinator.shared
 
     var body: some Scene {
         WindowGroup {
@@ -39,6 +58,7 @@ struct CatLocApp: App {
                 .environmentObject(accessory)
                 .environmentObject(pairing)
                 .environmentObject(tunnel)
+                .environmentObject(mitm)
                 .preferredColorScheme(accessory.appearanceMode.colorScheme)
         }
     }
@@ -49,6 +69,7 @@ struct CatLocRoot: View {
     @EnvironmentObject private var accessory: RelocViewModel
     @EnvironmentObject private var pairing: PairingStore
     @EnvironmentObject private var tunnel: TunnelController
+    @EnvironmentObject private var mitm: MitmSessionCoordinator
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var devicePairing = DevicePairingCoordinator.shared
     @AppStorage(LocationMode.storageKey) private var storedMode = LocationMode.virtual
@@ -71,7 +92,7 @@ struct CatLocRoot: View {
     }
 
     private var hasActiveLocation: Bool {
-        virtual.hasActiveWork || accessory.snapshot.isRunning
+        virtual.hasActiveWork || accessory.snapshot.isRunning || mitm.hasActiveWork
     }
 
     var body: some View {
@@ -97,7 +118,7 @@ struct CatLocRoot: View {
                     LocationControls(
                         mode: mode,
                         selection: selection,
-                        monitor: accessory.coreLocation,
+                        monitor: mode == .mitm ? mitm.monitor : accessory.coreLocation,
                         openPlaces: { sheet = .places },
                         stopAccessory: confirmStopAccessory
                     )
@@ -140,6 +161,20 @@ struct CatLocRoot: View {
                 tunnel.message = nil
             }
         }
+        .onChange(of: mitm.message) { _, message in
+            if let message {
+                feedback.show(message)
+                mitm.message = nil
+            }
+        }
+        .alert(mitm.successAlertTitle ?? "", isPresented: Binding(
+            get: { mitm.successAlertTitle != nil },
+            set: { if !$0 { mitm.successAlertTitle = nil } }
+        )) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("定位尚未验证。")
+        }
         .onOpenURL(perform: openURL)
         .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in
             tunnel.refreshStatus()
@@ -151,6 +186,7 @@ struct CatLocRoot: View {
             guard hasSeenProjectNotice, scenePhase == .active else { return }
             guard !Task.isCancelled else { return }
             accessory.coreLocation.requestAndStart()
+            if mode == .mitm { await mitm.tunnel.prepare() }
             await tunnel.loadStatus()
             if mode == .virtual { importDiscoveredPairing() }
             while !Task.isCancelled {
@@ -292,6 +328,7 @@ struct CatLocRoot: View {
             ) {
                 guard !virtual.hasActiveWork || virtual.stop() else { return }
                 if accessory.snapshot.isRunning { accessory.stopAndRestore() }
+                if mitm.hasActiveWork { mitm.stop() }
                 switchMode(target)
             }
         } else {
@@ -302,6 +339,7 @@ struct CatLocRoot: View {
     private func switchMode(_ target: LocationMode) {
         mode = target
         if target == .virtual { importDiscoveredPairing() }
+        if target == .mitm { Task { await mitm.tunnel.prepare() } }
     }
 
     private func confirmStopAccessory() {
@@ -406,7 +444,9 @@ struct ModeSwitch: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? .white : .primary)
                         .background {
-                            if selected { Capsule().fill(mode == .virtual ? LocusTheme.ink : RelocTheme.accentDeep) }
+                            if selected {
+                                Capsule().fill(mode == .virtual ? LocusTheme.ink : (mode == .mitm ? LocusTheme.accentSecondary : RelocTheme.accentDeep))
+                            }
                         }
                         .contentShape(Capsule())
                 }

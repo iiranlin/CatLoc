@@ -1,21 +1,22 @@
 <div align="center">
   <img src="Resources/Assets.xcassets/AppIcon.appiconset/CatLoc.png" alt="CatLoc 应用图标" width="96" height="96" />
   <h1>CatLoc</h1>
-  <p><strong>Reloc + Locus + LocalDevVPN = CatLoc</strong></p>
-  <p>iPhone 本机定位三合一 · 外设定位、虚拟定位、内置回环隧道</p>
+  <p><strong>Reloc + Locus + LocalDevVPN + WLOC MITM = CatLoc</strong></p>
+  <p>iPhone 本机定位工具 · 外设、虚拟、WLOC MITM</p>
 </div>
 
 **简体中文** · [English](README.en.md)
 
 ## 项目简介
 
-CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工具，适合在自有设备上调试地图、路线和定位功能。首页与设置均可切换定位模式。两种模式共用地图、搜索、坐标输入、收藏和历史。
+CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工具，适合在自有设备上调试地图、路线和定位功能。首页与设置均可切换定位模式。外设、虚拟和 MITM 三种模式共用地图、搜索、坐标输入、收藏和历史。
 
 | 组件 | 在 CatLoc 中的用途 |
 | --- | --- |
 | **Reloc · 外设定位** | 提供定点定位、运行中更新坐标、实时摇杆、航向巡航、配速、路线播放、后台保活及 Core Location 实测。 |
 | **Locus · 虚拟定位** | 提供地图选点、摇杆、道路规划、手绘路线和 GPX 导入导出。 |
 | **LocalDevVPN · 内置隧道** | 使用 SideStore Team 的 LocalDevVPN 回环代码，集成到随主应用安装的 `CatLocTunnel` 扩展。签名支持时，安装一个 CatLoc 即可在应用内连接隧道，供虚拟定位模式使用。 |
+| **MITM · 本机代理定位** | 应用通过 `CatLocTunnel` 走 gs-loc MITM（CVE-2026-114015）把 gs-loc.apple.com / gs-loc-cn.apple.com 的 HTTPS 请求交给扩展内的 Go 代理 |
 
 ## 软件下载
 
@@ -24,8 +25,9 @@ CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工
 ## 快速开始
 
 1. **外设定位。** 选择「外设」，选点并开始定位。外设直连无需配对或 VPN。若实测显示「外设 false」，点「刷新定位服务」，按提示关闭系统定位服务，等待 7 秒后重新开启，再返回复测。引导支持画中画。
-2. **虚拟定位。** 连接内置或外置回环隧道，导入 RPPairing 文件，再开始定位。默认回环地址为 \`10.7.0.1\`。iOS 27 及更新版本支持本机配对，iOS 18 至 26 可以从电脑获取配对文件。[idevice_pair](https://github.com/jkcoxson/idevice_pair)
-3. **路线与收藏。** 两种模式均可使用 GPX 和收藏。外设模式还支持多途经点、手绘续画、中段起跑、循环和里程目标。收藏与路线可以通过 JSON 备份迁移。系统「快捷指令」可指定外设坐标、选择收藏、播放路线或停止定位。
+2. **虚拟定位。** 连接内置或外置回环隧道，导入 RPPairing 文件，再开始定位。默认回环地址为 `10.7.0.1`。iOS 27 及更新版本支持本机配对，iOS 18 至 26 可以从电脑获取配对文件。[idevice_pair](https://github.com/jkcoxson/idevice_pair)
+3. **MITM 定位。** 在首页或设置选择「MITM」，选点后点击「开始 MITM 定位」。此模式需要 iPhone 真机和支持 Packet Tunnel Provider 的签名，会占用系统 VPN。可在设置的「MITM 本机代理」中查看兼容性和隧道状态。
+4. **路线与收藏。** 外设和虚拟模式支持 GPX 路线播放。MITM 模式使用所选路线的起点作为定点目标。外设模式还支持多途经点、手绘续画、中段起跑、循环和里程目标。收藏与路线可以通过 JSON 备份迁移。系统「快捷指令」可指定外设坐标、选择收藏、播放路线或停止定位。
 
 定位会话、画中画和内置隧道需要在真实设备上验证。
 

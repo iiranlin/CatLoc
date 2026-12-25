@@ -7,6 +7,7 @@ struct CatLocSettings: View {
     @EnvironmentObject private var accessory: RelocViewModel
     @EnvironmentObject private var pairing: PairingStore
     @EnvironmentObject private var tunnel: TunnelController
+    @EnvironmentObject private var mitm: MitmSessionCoordinator
     @EnvironmentObject private var feedback: CatLocFeedback
     @ObservedObject private var devicePairing = DevicePairingCoordinator.shared
     @ObservedObject private var floatingGuide = PairingPiPPresenter.shared
@@ -31,6 +32,8 @@ struct CatLocSettings: View {
                 if mode == .virtual {
                     tunnelSection
                     pairingSection
+                } else if mode == .mitm {
+                    mitmSection
                 } else {
                     accessorySection
                     Section {
@@ -115,6 +118,39 @@ struct CatLocSettings: View {
 
     private var tunnelActionTitle: String {
         return [.invalid, .disconnected].contains(tunnel.internalStatus) ? "连接内置隧道" : "断开内置隧道"
+    }
+
+    private var mitmSection: some View {
+        Section {
+            LabeledContent {
+                Text(mitm.tunnel.title)
+                    .foregroundStyle(mitm.tunnel.isConnected ? .green : .secondary)
+            } label: {
+                Label("隧道状态", systemImage: "network")
+            }
+            LabeledContent {
+                Text(MitmCompatibility.isVulnerable ? "系统版本可尝试" : "系统已修复")
+                    .foregroundStyle(MitmCompatibility.isVulnerable ? .green : .red)
+            } label: {
+                Label("兼容性", systemImage: "checkmark.shield")
+            }
+            LabeledContent {
+                Text("127.0.0.1:\(MitmTunnelConfiguration.proxyPort)")
+                    .font(.caption.monospacedDigit())
+            } label: {
+                Label("代理端口", systemImage: "number")
+            }
+            Button {
+                Task { await mitm.tunnel.prepare() }
+            } label: {
+                Label("刷新 MITM 隧道状态", systemImage: "arrow.clockwise")
+            }
+            .disabled(mitm.hasActiveWork || mitm.tunnel.isBusy)
+        } header: {
+            Text("MITM 本机代理")
+        } footer: {
+            Text("MITM 模式通过 CatLocTunnel 扩展将 gs-loc 请求代理到扩展内 Go 服务，需要真机、Network Extension 权限，并会占用当前 VPN。")
+        }
     }
 
     private var pairingSection: some View {

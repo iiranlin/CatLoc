@@ -7,6 +7,7 @@ struct LocationControls: View {
     @EnvironmentObject private var pairing: PairingStore
     @EnvironmentObject private var tunnel: TunnelController
     @EnvironmentObject private var accessory: RelocViewModel
+    @EnvironmentObject private var mitm: MitmSessionCoordinator
     @EnvironmentObject private var feedback: CatLocFeedback
     @ObservedObject private var devicePairing = DevicePairingCoordinator.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,6 +24,7 @@ struct LocationControls: View {
 
     private var status: String {
         if mode == .virtual { return virtual.status.label }
+        if mode == .mitm { return mitm.statusLabel }
         if !accessory.snapshot.isRunning {
             return accessory.snapshot.lastError == nil ? "待开始" : "连接中断"
         }
@@ -35,7 +37,11 @@ struct LocationControls: View {
     }
 
     private var isRunning: Bool {
-        mode == .virtual ? virtual.isSpoofing : accessory.snapshot.isRunning
+        switch mode {
+        case .virtual: return virtual.isSpoofing
+        case .accessory: return accessory.snapshot.isRunning
+        case .mitm: return mitm.isActive
+        }
     }
 
     private var coordinateLabel: String {
@@ -49,6 +55,13 @@ struct LocationControls: View {
         selection.map {
             TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude ?? accessory.currentTarget.altitude)
         }
+    }
+
+    private var accessorySessionStart: Date? {
+        guard mode == .accessory,
+              accessory.snapshot.isRunning,
+              accessory.snapshot.mode == .send else { return nil }
+        return accessory.sessionStartedAt
     }
 
     var body: some View {
@@ -80,8 +93,7 @@ struct LocationControls: View {
                         .foregroundStyle(.secondary)
                     LiveSourceFlags(
                         monitor: monitor,
-                        accessorySessionStartedAt: mode == .accessory && accessory.snapshot.isRunning && accessory.snapshot.mode == .send
-                            ? accessory.sessionStartedAt : nil,
+                        accessorySessionStartedAt: accessorySessionStart,
                         openRefreshGuide: { showRefreshGuide = true }
                     )
                 }
@@ -102,7 +114,8 @@ struct LocationControls: View {
                         .accessibilityHint("自定义配速")
                         if let distance = accessory.routeDistance {
                             Spacer()
-                            Text("\(distance / 1_000, format: .number.precision(.fractionLength(2))) 公里")
+                            let distanceText = String(format: "%.2f 公里", distance / 1_000)
+                            Text(distanceText)
                                 .font(.caption.monospacedDigit())
                                 .accessibilityLabel("路线已行进里程")
                         }
@@ -123,6 +136,8 @@ struct LocationControls: View {
                                 virtual.startJoystick(pairing: pairing, tunnel: tunnel)
                             }
                         }
+                    } else if mode == .mitm {
+                        tool("network", title: "MITM 隧道状态") { feedback.show(mitm.tunnel.title) }
                     } else if accessory.routeDistance != nil {
                         tool("pause.circle", title: "结束路线移动") { accessory.stopMotion() }
                     } else {
@@ -144,6 +159,26 @@ struct LocationControls: View {
                         } else {
                             primary("开始定位", icon: "location.fill") {
                                 virtual.teleport(to: selection?.coordinate, pairing: pairing, tunnel: tunnel)
+                            }
+                        }
+                    } else if mode == .mitm {
+                        if mitm.isActive {
+                            if let target = accessoryTarget,
+                               mitm.lastTarget.map({ $0.latitude != target.latitude || $0.longitude != target.longitude || $0.altitude != target.altitude }) ?? true {
+                                primary("更新位置", icon: "location.fill") {
+                                    mitm.update(target: target, name: selection?.name ?? "目标位置")
+                                }
+                                tool("stop.fill", title: "停止 MITM 定位") { mitm.stop() }
+                            } else {
+                                primary("停止定位", icon: "stop.fill", destructive: true) { mitm.stop() }
+                            }
+                        } else {
+                            primary("开始 MITM 定位", icon: "shield.lefthalf.filled") {
+                                guard let target = accessoryTarget else {
+                                    feedback.show("请先在地图选点或输入坐标。")
+                                    return
+                                }
+                                mitm.start(target: target, name: selection?.name ?? "目标位置")
                             }
                         }
                     } else if accessory.snapshot.isRunning {
@@ -222,7 +257,7 @@ struct LocationControls: View {
             .accessibilityLabel(eventsExpanded ? "收起最近事件" : "展开最近事件")
 
             if eventsExpanded {
-                let events = mode == .virtual ? virtual.events : accessory.events
+                let events = mode == .virtual ? virtual.events : (mode == .mitm ? mitm.events : accessory.events)
                 if events.isEmpty {
                     Text("暂无事件")
                         .font(.caption)
@@ -253,7 +288,7 @@ struct LocationControls: View {
     }
 
     private func eventTitle(_ event: ProtocolEvent) -> String {
-        if mode == .virtual {
+        if mode == .virtual || mode == .mitm {
             return event.isError ? event.detail : event.name
         }
         switch event.name {
@@ -279,7 +314,7 @@ struct LocationControls: View {
     private var travelModes: some View {
         HStack(spacing: 6) {
             ForEach(TravelMode.allCases) { type in
-                let selected = mode == .virtual ? type == virtual.travelMode : type == accessory.travelMode && accessory.customPaceSeconds == nil
+                let selected = mode == .virtual ? type == virtual.travelMode : (mode == .mitm ? type == accessory.travelMode : type == accessory.travelMode && accessory.customPaceSeconds == nil)
                 Button {
                     if mode == .virtual {
                         virtual.travelMode = type
@@ -291,7 +326,7 @@ struct LocationControls: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? .white : .primary)
-                        .background(selected ? AnyShapeStyle(mode == .virtual ? LocusTheme.ink : RelocTheme.accentDeep) : AnyShapeStyle(.quaternary), in: Capsule())
+                        .background(selected ? AnyShapeStyle(mode == .virtual ? LocusTheme.ink : (mode == .mitm ? LocusTheme.accentSecondary : RelocTheme.accentDeep)) : AnyShapeStyle(.quaternary), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(type.title)
@@ -329,7 +364,7 @@ struct LocationControls: View {
                 .font(.subheadline.weight(.bold))
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(.white)
-                .background(destructive ? LocusTheme.danger : (mode == .virtual ? LocusTheme.ink : RelocTheme.accentDeep), in: Capsule())
+                .background(destructive ? LocusTheme.danger : (mode == .virtual ? LocusTheme.ink : (mode == .mitm ? LocusTheme.accentSecondary : RelocTheme.accentDeep)), in: Capsule())
         }
         .buttonStyle(.plain)
     }

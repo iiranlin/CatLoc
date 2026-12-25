@@ -68,6 +68,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.catloc.ios.CatLocTunnel
         CODE_SIGN_ENTITLEMENTS: Tunnel/Tunnel.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_OBJC_BRIDGING_HEADER: WLocMitm/WlocMitm-Bridging-Header.h
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/WLocMitm/include"
+        OTHER_LDFLAGS[sdk=iphoneos*]: "$(inherited) $(PROJECT_DIR)/WLocMitm/libwloc_mitm.a"
     dependencies:
       - sdk: NetworkExtension.framework
 schemes:

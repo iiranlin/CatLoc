@@ -47,6 +47,19 @@ public final class LiveCoreLocationMonitor: NSObject, ObservableObject, CLLocati
         isMonitoring = false
     }
 
+    func pulseForAccessoryLock(requestSingleFix: Bool = false) {
+        authorizationStatus = manager.authorizationStatus
+        manager.stopUpdatingLocation()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, self.isMonitoring else { return }
+            self.manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+            self.manager.startUpdatingLocation()
+            if requestSingleFix {
+                self.manager.requestLocation()
+            }
+        }
+    }
+
     func freshSample(at now: Date = .now, since earliest: Date = .distantPast) -> LiveLocationTelemetry? {
         guard authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse,
               let latest, latest.timestamp >= earliest,

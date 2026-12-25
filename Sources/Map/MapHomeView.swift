@@ -6,6 +6,7 @@ struct MapHomeView: View {
     @EnvironmentObject private var pairing: PairingStore
     @EnvironmentObject private var tunnel: TunnelController
     @EnvironmentObject private var accessory: RelocViewModel
+    @EnvironmentObject private var mitm: MitmSessionCoordinator
     @EnvironmentObject private var feedback: CatLocFeedback
 
     let mode: LocationMode
@@ -52,6 +53,9 @@ struct MapHomeView: View {
 
     private var activePosition: CLLocationCoordinate2D? {
         if mode == .virtual { return session.simulated.map(accessory.toMapCoordinate) }
+        if mode == .mitm {
+            return mitm.isActive ? mitm.lastTarget.map { accessory.toMapCoordinate(CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)) } : nil
+        }
         return accessory.snapshot.isRunning ? accessory.activeMapCoordinate : nil
     }
 
@@ -199,7 +203,7 @@ struct MapHomeView: View {
             RoutePlannerSheet(
                 mode: mode,
                 selectedCoordinate: selection?.coordinate,
-                currentCoordinate: mode == .virtual ? session.simulated : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil),
+                currentCoordinate: mode == .virtual ? session.simulated : (mode == .mitm ? mitm.lastTarget.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil)),
                 start: $routeStart,
                 end: $routeEnd,
                 waypoints: $routeWaypoints,
@@ -212,7 +216,7 @@ struct MapHomeView: View {
                 onImportGPX: importGPX,
                 exportGPX: makeGPX,
                 onSave: { name in
-                    let travel = mode == .accessory ? accessory.travelMode : session.travelMode
+                    let travel = mode == .accessory ? accessory.travelMode : (mode == .mitm ? accessory.travelMode : session.travelMode)
                     session.saveRoute(name: name, coordinates: routePath, options: routeOptions,
                                       travelMode: travel, paceSeconds: mode == .accessory ? accessory.customPaceSeconds : nil)
                 },
@@ -230,7 +234,7 @@ struct MapHomeView: View {
 
     private func placePin(at point: CGPoint, proxy: MapProxy) {
         guard let coord = proxy.convert(point, from: .local) else { return }
-        if mode == .virtual, drawMode {
+        if mode == .virtual || mode == .mitm, drawMode {
             drawnPath.append(accessory.fromMapCoordinate(coord))
         } else {
             selectMapCoordinate(coord)
@@ -476,7 +480,7 @@ struct MapHomeView: View {
     }
 
     private func buildRoadRoute() {
-        let current = mode == .virtual ? session.simulated : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil)
+        let current = mode == .virtual ? session.simulated : (mode == .mitm ? mitm.lastTarget.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil))
         guard let start = routeStart ?? current ?? selection?.coordinate,
               let end = routeEnd else {
             feedback.show("请设置路线起点和终点。")
@@ -485,7 +489,7 @@ struct MapHomeView: View {
         cancelRouteBuild()
         let points = [start] + (mode == .accessory ? routeWaypoints : []) + [end]
         let travel = mode == .virtual ? session.travelMode : accessory.travelMode
-        let isAccessory = mode == .accessory
+        let isAccessory = mode == .accessory || mode == .mitm
         isRouting = true
         routeTask = Task {
             defer {
@@ -530,9 +534,20 @@ struct MapHomeView: View {
         showRouteSheet = false
         if mode == .accessory {
             accessory.followRoute(path, options: routeOptions)
+        } else if mode == .mitm {
+            guard let target = routeTarget(from: path.first) else {
+                feedback.show("MITM 路线需要目标坐标。")
+                return
+            }
+            mitm.start(target: target, name: "路线起点")
         } else {
             session.followRoute(path, pairing: pairing, tunnel: tunnel)
         }
+    }
+
+    private func routeTarget(from coordinate: CLLocationCoordinate2D?) -> TargetLocation? {
+        guard let coordinate else { return nil }
+        return TargetLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
 
     private func importGPX(_ url: URL) {
