@@ -20,7 +20,12 @@ CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工
 
 ## 软件下载
 
-在 iPhone 或 iPad 上打开公测链接，通过 TestFlight 下载并安装 CatLoc。[加入 CatLoc 公测(当前已满，等待新公测审核)](https://testflight.apple.com/join/rj9vERy6)
+在 iPhone 或 iPad 上打开公测链接，通过 TestFlight 下载并安装 CatLoc。
+
+[加入 CatLoc2 公测(等待公测审核，通过后可以加入)](https://testflight.apple.com/join/N4PMJXqk)
+
+[加入 CatLoc 公测(当前已满)](https://testflight.apple.com/join/rj9vERy6)
+
 
 ## 快速开始
 
