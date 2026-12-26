@@ -60,3 +60,11 @@ CatLoc is licensed under **GNU Affero General Public License v3.0 only (AGPL-3.0
 - **Reloc**, by Reukix, is licensed under AGPL-3.0-only. CatLoc adapts its accessory engine and Picture in Picture guidance. Distribution of modified versions requires preserving applicable notices and identifying changes and their dates. Binary distribution is subject to the corresponding source requirements in AGPL section 6. Section 13 applies where users interact with a modified version remotely over a network. [Reloc project and license notes](https://github.com/Reukix/Reloc)
 - **Locus**, by ChrisMack32 and contributors, is licensed under MIT. CatLoc adapts its virtual location, joystick, and route features. The bundled `idevice` FFI also carries its own MIT notice. [Locus license](Licenses/Locus-MIT.txt) · [idevice license](https://github.com/jkcoxson/idevice/blob/master/LICENSE.txt)
 - **LocalDevVPN**, by the SideStore Team, uses the StosVPN License. `CatLocTunnel` adapts its loopback implementation. Its attribution and redistribution conditions apply to that code. [LocalDevVPN project](https://github.com/jkcoxson/LocalDevVPN) · [StosVPN License](Licenses/LocalDevVPN.txt)
+
+## ❤️ Support CatLoc
+
+If CatLoc has been helpful to you, you can support ongoing development and maintenance of the public beta through Afdian.
+
+Every contribution helps me keep CatLoc up to date. Thank you for your support!
+
+**[☕ Sponsor CatLoc on Afdian](https://ifdian.net/a/iiranlin)**

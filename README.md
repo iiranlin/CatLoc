@@ -20,7 +20,7 @@ CatLoc 是一个面向 iOS 18 及更新版本 iPhone 的 SwiftUI 本机定位工
 
 ## 软件下载
 
-在 iPhone 或 iPad 上打开公测链接，通过 TestFlight 下载并安装 CatLoc。[加入 CatLoc 公测](https://testflight.apple.com/join/rj9vERy6)
+在 iPhone 或 iPad 上打开公测链接，通过 TestFlight 下载并安装 CatLoc。[加入 CatLoc 公测(当前已满，等待新公测审核)](https://testflight.apple.com/join/rj9vERy6)
 
 ## 快速开始
 
@@ -61,6 +61,9 @@ CatLoc 的主应用以 **GNU Affero General Public License v3.0（AGPL-3.0-only�
 整包分发须同时满足适用的许可条款。若各项义务无法同时满足，AGPL 第 12 条禁止分发受其约束的作品。[AGPL 正文](LICENSE)
 社区与致谢
 
-## 社区与致谢
-感谢 [LINUX DO](https://linux.do) 社区提供开放、友善的技术交流平台。
+## ❤️ 赞助支持
+**[☕ 前往爱发电赞助 CatLoc](https://ifdian.net/a/iiranlin)**
+
+如果 CatLoc 对你有所帮助，欢迎通过爱发电支持项目的持续开发与公测维护。
+每一份支持，都是我持续更新的动力，感谢你的陪伴！
 
