@@ -243,7 +243,7 @@ public final class AccessoryLocationSession {
 
             reconnectAttempt += 1
             let delay = min(5.0, pow(1.5, Double(reconnectAttempt - 1)))
-            snapshot.lastError = "本机外设连接中断，\(String(format: "%.1f", delay)) 秒后重试"
+            snapshot.lastError = String(format: L("本机外设连接中断，%@ 秒后重试"), String(format: "%.1f", delay))
             onSnapshot(snapshot)
             emitEvent("virtual_accessory_reconnecting", details: ["reason": reason, "delay_s": delay], isError: true)
             sleepCancellable(delay, deadline: deadline)

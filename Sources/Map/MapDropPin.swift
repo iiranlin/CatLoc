@@ -44,8 +44,8 @@ struct MapDropPin: View {
         .animation(.spring(response: 0.28, dampingFraction: 0.78), value: selected)
         .animation(.easeOut(duration: 0.15), value: isDragging)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(selected ? "已选图钉" : "地图图钉")
-        .accessibilityHint("Tap to show remove. Touch and hold to drag.")
+        .accessibilityLabel(selected ? L("已选图钉") : L("地图图钉"))
+        .accessibilityHint(Text(L("Tap to show remove. Touch and hold to drag.")))
     }
 
     private var dragGesture: some Gesture {

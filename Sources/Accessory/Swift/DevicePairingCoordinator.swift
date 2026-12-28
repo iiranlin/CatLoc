@@ -33,7 +33,7 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
 
     @Published private(set) var isRunning = false
     @Published private(set) var stepIndex = 0 // 0=idle, 1=broadcasting, 2=connected/pin, 3=completed
-    @Published private(set) var status = "尚未开始设备配对"
+    @Published private(set) var status = L("尚未开始设备配对")
     @Published private(set) var pin: String?
     @Published private(set) var error: String?
 
@@ -49,12 +49,12 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
     func start(onSaveRecord: @escaping (Data, Data, String) throws -> Void) {
         guard !isRunning else { return }
         #if targetEnvironment(simulator)
-        error = "设备端配对需要 iOS 27 或更新版本的真实 iPhone。"
+        error = L("设备端配对需要 iOS 27 或更新版本的真实 iPhone。")
         status = error ?? ""
         return
         #else
         guard #available(iOS 27.0, *) else {
-            error = "当前系统请导入已有的配对文件；设备端直接配对需要 iOS 27。"
+            error = L("当前系统请导入已有的配对文件；设备端直接配对需要 iOS 27。")
             status = error ?? ""
             return
         }
@@ -67,7 +67,7 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
         pin = nil
         error = nil
         cancelReason = nil
-        status = "正在准备本机配对服务…"
+        status = L("正在准备本机配对服务…")
 
         let deadline = Date().addingTimeInterval(300)
         keepAlive.start(useSilentAudio: true)
@@ -78,14 +78,14 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
             let json = String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)
             background = UIApplication.shared.beginBackgroundTask(withName: "CatLoc Device Pairing") { [weak self] in
                 Task { @MainActor in
-                    self?.cancel(reason: "系统结束了后台配对时间，请返回 CatLoc 重试。")
+                    self?.cancel(reason: L("系统结束了后台配对时间，请返回 CatLoc 重试。"))
                 }
             }
             let context = Unmanaged.passRetained(DevicePairingContext(owner: self, session: id)).toOpaque()
             handle = json.withCString { rl_device_pairing_start($0, devicePairingEventCallback, context) }
             if handle == 0 {
                 Unmanaged<DevicePairingContext>.fromOpaque(context).release()
-                finish(error: "无法启动设备配对服务。")
+                finish(error: L("无法启动设备配对服务。"))
             }
         } catch {
             finish(error: error.localizedDescription)
@@ -116,7 +116,7 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
                   let port = event["port"] as? Int,
                   (1...65535).contains(port),
                   let txt = event["txt"] as? [String: String] else {
-                cancel(reason: "配对服务返回了无效的广播参数。")
+                cancel(reason: L("配对服务返回了无效的广播参数。"))
                 return
             }
             let netService = NetService(
@@ -130,32 +130,32 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
             self.service = netService
             netService.publish()
             stepIndex = 1
-            status = "请前往「设置 → 隐私与安全性 → 开发者模式」，在底部选择「与 CatLoc 配对」。"
+            status = L("请前往「设置 → 隐私与安全性 → 开发者模式」，在底部选择「与 CatLoc 配对」。")
             pip.update(
                 step: 1,
-                headline: "① 设置 → 隐私与安全性 → 开发者模式",
-                subtitle: "滑到底部点击「与 CatLoc 配对」，配对码将显示在此处"
+                headline: L("① 设置 → 隐私与安全性 → 开发者模式"),
+                subtitle: L("滑到底部点击「与 CatLoc 配对」，配对码将显示在此处")
             )
 
         case "connected":
             stepIndex = 2
-            status = "系统已连接，正在生成配对码…"
+            status = L("系统已连接，正在生成配对码…")
             pip.update(
                 step: 2,
-                headline: "② 系统已连接",
-                subtitle: "正在协商安全通道并生成 6 位配对码…"
+                headline: L("② 系统已连接"),
+                subtitle: L("正在协商安全通道并生成 6 位配对码…")
             )
 
         case "pin":
             guard let pin = event["pin"] as? String else { return }
             self.pin = pin
             stepIndex = 2
-            status = "请在系统设置中输入以下 6 位配对码。"
+            status = L("请在系统设置中输入以下 6 位配对码。")
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             pip.update(
                 step: 2,
-                headline: "请输入配对码",
-                subtitle: "请在系统设置弹窗中输入 6 位配对码",
+                headline: L("请输入配对码"),
+                subtitle: L("请在系统设置弹窗中输入 6 位配对码"),
                 pin: pin
             )
 
@@ -165,7 +165,7 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
                   let irk = (event["host_irk"] as? String).flatMap({ Data(base64Encoded: $0) }),
                   irk.count == 16,
                   let save = onSaveRecord else {
-                finish(error: "系统未返回完整的配对记录。")
+                finish(error: L("系统未返回完整的配对记录。"))
                 return
             }
             let udid = event["udid"] as? String ?? ""
@@ -174,13 +174,13 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
                 stepIndex = 3
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 finish(error: nil, succeeded: true)
-                status = "配对记录已自动保存"
+                status = L("配对记录已自动保存")
             } catch {
                 finish(error: error.localizedDescription)
             }
 
         case "failed":
-            finish(error: event["error"] as? String ?? "设备配对未完成。")
+            finish(error: event["error"] as? String ?? L("设备配对未完成。"))
 
         case "cancelled":
             finish(error: cancelReason)
@@ -192,7 +192,7 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
 
     private func finish(error: String?, succeeded: Bool = false) {
         self.error = error
-        status = error ?? (succeeded ? "配对记录已自动保存" : "配对已结束")
+        status = error ?? (succeeded ? L("配对记录已自动保存") : L("配对已结束"))
         isRunning = false
         stepIndex = succeeded ? 3 : 0
         pin = nil
@@ -207,13 +207,13 @@ final class DevicePairingCoordinator: NSObject, ObservableObject, NetServiceDele
             background = .invalid
         }
         keepAlive.stop()
-        let finalMessage = error ?? (succeeded ? "配对完成，可返回 CatLoc 开始定位" : "配对已结束")
+        let finalMessage = error ?? (succeeded ? L("配对完成，可返回 CatLoc 开始定位") : L("配对已结束"))
         pip.finish(succeeded: succeeded, message: finalMessage)
     }
 
     func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
         guard sender === service else { return }
         let code = errorDict[NetService.errorCode]?.intValue ?? 0
-        cancel(reason: "无法发布配对服务（错误码 \(code)），请在系统「设置 → 隐私与安全性 → 本地网络 / 區域網路」中允许 CatLoc 访问后重试。")
+        cancel(reason: String(format: L("无法发布配对服务（错误码 %lld），请在系统「设置 → 隐私与安全性 → 本地网络 / 區域網路」中允许 CatLoc 访问后重试。"), code))
     }
 }

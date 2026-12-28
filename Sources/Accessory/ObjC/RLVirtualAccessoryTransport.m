@@ -85,12 +85,12 @@ static BOOL HasSignature(id receiver, NSString *name, NSString *result, NSArray<
             framework = dlopen("/System/Library/PrivateFrameworks/CoreAccessories.framework/CoreAccessories", RTLD_NOW | RTLD_LOCAL);
         });
         if (!framework) {
-            if (error) *error = VirtualErrorWithCode(RLVirtualErrorCodeIncompatible, @"当前系统无法加载虚拟外设接口 CoreAccessories。");
+            if (error) *error = VirtualErrorWithCode(RLVirtualErrorCodeIncompatible, NSLocalizedString(@"当前系统无法加载虚拟外设接口 CoreAccessories。", nil));
             return nil;
         }
         Class cls = NSClassFromString(@"ACCTransportClient");
         if (!HasSignature(cls, @"sharedClient", @"@", @[])) {
-            if (error) *error = VirtualErrorWithCode(RLVirtualErrorCodeIncompatible, @"当前系统没有兼容的 ACCTransportClient。");
+            if (error) *error = VirtualErrorWithCode(RLVirtualErrorCodeIncompatible, NSLocalizedString(@"当前系统没有兼容的 ACCTransportClient。", nil));
             return nil;
         }
         _client = ((id (*)(id, SEL))objc_msgSend)(cls, NSSelectorFromString(@"sharedClient"));
@@ -105,13 +105,13 @@ static BOOL HasSignature(id receiver, NSString *name, NSString *result, NSArray<
         ];
         for (NSArray *signature in signatures) {
             if (!HasSignature(_client, signature[0], signature[1], signature[2])) {
-                if (error) *error = VirtualErrorWithCode(RLVirtualErrorCodeIncompatible, [NSString stringWithFormat:@"虚拟外设接口不兼容：%@", signature[0]]);
+                if (error) *error = VirtualErrorWithCode(RLVirtualErrorCodeIncompatible, [NSString stringWithFormat:NSLocalizedString(@"虚拟外设接口不兼容：%@", nil), signature[0]]);
                 return nil;
             }
         }
         int pair[2];
         if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) != 0) {
-            if (error) *error = VirtualError([NSString stringWithFormat:@"虚拟外设 socketpair 失败：%s", strerror(errno)]);
+            if (error) *error = VirtualError([NSString stringWithFormat:NSLocalizedString(@"虚拟外设 socketpair 失败：%s", nil), strerror(errno)]);
             return nil;
         }
         _socket = [[RLTLSSocket alloc] initWithFileDescriptor:pair[0]];
@@ -135,7 +135,7 @@ static BOOL HasSignature(id receiver, NSString *name, NSString *result, NSArray<
             // connection 0 = Virtual, transport 5 = Generic, protocol 4 = iAP2.
             self->_connectionUUID = [self->_client createConnectionWithType:0 andIdentifier:identifier];
             if (!self->_connectionUUID) {
-                setupError = VirtualError(@"系统未允许创建虚拟外设连接，请查看协议日志。");
+                setupError = VirtualError(NSLocalizedString(@"系统未允许创建虚拟外设连接，请查看协议日志。", nil));
                 return;
             }
             self->_endpointUUID = [self->_client createEndpointWithTransportType:5 andProtocol:4 andIdentifier:identifier
@@ -143,7 +143,7 @@ static BOOL HasSignature(id receiver, NSString *name, NSString *result, NSArray<
                     [weakSelf receiveData:data];
                 } forConnectionWithUUID:self->_connectionUUID publishConnection:NO];
             if (!self->_endpointUUID || ![self->_client publishConnectionWithUUID:self->_connectionUUID]) {
-                setupError = VirtualError(@"系统未允许创建或发布 iAP2 虚拟端点。");
+                setupError = VirtualError(NSLocalizedString(@"系统未允许创建或发布 iAP2 虚拟端点。", nil));
                 return;
             }
         });
@@ -185,7 +185,7 @@ static BOOL HasSignature(id receiver, NSString *name, NSString *result, NSArray<
             }
         }
         if (!detectionConfirmed) {
-            if (error) *error = lastDetectionError ?: VirtualError(@"虚拟端点未返回 iAP2 检测响应。");
+            if (error) *error = lastDetectionError ?: VirtualError(NSLocalizedString(@"虚拟端点未返回 iAP2 检测响应。", nil));
             return nil;
         }
         [self emit:@"virtual_accessory_detection_confirmed" fields:@{}];
@@ -293,7 +293,7 @@ static BOOL HasSignature(id receiver, NSString *name, NSString *result, NSArray<
                                error:(NSError **)error {
     if (error) {
         *error = [NSError errorWithDomain:@"dev.catloc.ios.virtual-accessory" code:2
-                                 userInfo:@{NSLocalizedDescriptionKey: @"此构建仅支持虚拟定位。"}];
+                                 userInfo:@{NSLocalizedDescriptionKey: NSLocalizedString(@"此构建仅支持虚拟定位。", nil)}];
     }
     return nil;
 }

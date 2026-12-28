@@ -64,7 +64,7 @@ public final class RelocViewModel: ObservableObject {
     }
     /// Candidate pin dropped on the map while a session is already active (allows browsing before tapping "更新到此位置").
     @Published public var pendingLocation: TargetLocation?
-    @Published public var selectedPlaceName: String = "选中位置"
+    @Published public var selectedPlaceName: String = L("选中位置")
     @Published public var selectedPlaceAddress: String = ""
     @Published var travelMode: TravelMode = .walk {
         didSet { customPaceSeconds = nil }
@@ -82,7 +82,7 @@ public final class RelocViewModel: ObservableObject {
     // MARK: - Device Pairing & Verification State
     @Published public var pairingStatus: PairingStatus
     @Published public var isVerifyingConnection = false
-    @Published public var deviceConnectionStatus = "本机直连 · 尚未检测"
+    @Published public var deviceConnectionStatus = L("本机直连 · 尚未检测")
 
     // MARK: - Session & Diagnostics
     @Published public var snapshot = SessionSnapshot()
@@ -204,7 +204,7 @@ public final class RelocViewModel: ObservableObject {
             selectedPlaceAddress = address ?? String(format: "%.5f, %.5f", wgsLoc.latitude, wgsLoc.longitude)
         } else {
             selectedPlaceName = String(format: "%.5f, %.5f", wgsLoc.latitude, wgsLoc.longitude)
-            selectedPlaceAddress = "正在解析地名…"
+            selectedPlaceAddress = L("正在解析地名…")
             reverseGeocode(wgsLocation: wgsLoc)
         }
     }
@@ -279,10 +279,10 @@ public final class RelocViewModel: ObservableObject {
                 TargetLocation(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude)
             }
         guard let origin else {
-            alertMessage = "请先在地图选点或开始定位，再启用摇杆。"
+            alertMessage = L("请先在地图选点或开始定位，再启用摇杆。")
             return
         }
-        guard prepareMotion(at: origin, label: "摇杆起点") else { return }
+        guard prepareMotion(at: origin, label: L("摇杆起点")) else { return }
         joystickActive = true
         startMotionTicks()
     }
@@ -304,18 +304,18 @@ public final class RelocViewModel: ObservableObject {
             joystickVector = lastJoystickHeading
             cruiseLocked = true
         } else {
-            alertMessage = "请先推动摇杆，再锁定航向。"
+            alertMessage = L("请先推动摇杆，再锁定航向。")
         }
     }
 
     func followRoute(_ coordinates: [CLLocationCoordinate2D], options: AccessoryRouteOptions) {
         guard let route = AccessoryRoutePlayback(coordinates, options: options) else {
-            alertMessage = "路线需要至少两个不同的有效坐标。"
+            alertMessage = L("路线需要至少两个不同的有效坐标。")
             return
         }
         let coordinate = route.coordinate
         let origin = TargetLocation(latitude: coordinate.latitude, longitude: coordinate.longitude, altitude: currentTarget.altitude)
-        guard prepareMotion(at: origin, label: "路线起点") else { return }
+        guard prepareMotion(at: origin, label: L("路线起点")) else { return }
         routePlayback = route
         routeDistance = 0
         startMotionTicks()
@@ -328,7 +328,7 @@ public final class RelocViewModel: ObservableObject {
 
     private func prepareMotion(at location: TargetLocation, label: String) -> Bool {
         guard !snapshot.isRunning || snapshot.mode == .send else {
-            alertMessage = "请先结束外设协议检测。"
+            alertMessage = L("请先结束外设协议检测。")
             return false
         }
         stopMotion()
@@ -499,15 +499,15 @@ public final class RelocViewModel: ObservableObject {
     public func testConnection() {
         guard !isVerifyingConnection, !snapshot.isRunning else { return }
         #if targetEnvironment(simulator)
-        alertMessage = "本机外设检测需要在真实 iPhone 上运行。"
+        alertMessage = L("本机外设检测需要在真实 iPhone 上运行。")
         #else
         isVerifyingConnection = true
-        deviceConnectionStatus = "正在检测本机外设端点…"
+        deviceConnectionStatus = L("正在检测本机外设端点…")
         Task {
             defer { isVerifyingConnection = false }
             do {
                 try await AccessoryLocationSession.verifyConnection()
-                deviceConnectionStatus = "本机外设端点可用"
+                deviceConnectionStatus = L("本机外设端点可用")
                 appendEvent(ProtocolEvent(name: "virtual_accessory_verified", detail: "本机外设 iAP2 握手成功"))
             } catch {
                 deviceConnectionStatus = error.localizedDescription
@@ -523,14 +523,14 @@ public final class RelocViewModel: ObservableObject {
     public func start(mode: SessionMode) {
         guard !snapshot.isRunning else { return }
         guard !DevicePairingCoordinator.shared.isRunning, !isVerifyingConnection else {
-            alertMessage = "请先结束配对或设备连接检测，再开始定位。"
+            alertMessage = L("请先结束配对或设备连接检测，再开始定位。")
             return
         }
         #if targetEnvironment(simulator)
-        alertMessage = "外设定位需要在真实 iPhone 上运行。"
+        alertMessage = L("外设定位需要在真实 iPhone 上运行。")
         #else
         guard let mfiSigner else {
-            alertMessage = "未找到有效的 MFi 证书及私钥，请检查本地构建资源。"
+            alertMessage = L("未找到有效的 MFi 证书及私钥，请检查本地构建资源。")
             return
         }
 

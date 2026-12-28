@@ -38,7 +38,7 @@ struct CatLocPlaces: View {
                     }
                 }
                 ForEach(groups.keys.sorted(), id: \.self) { group in
-                    Section(group.isEmpty ? "收藏" : group) {
+                    Section(group.isEmpty ? L("收藏") : group) {
                         ForEach(groups[group, default: []]) { place in
                             row(place)
                                 .swipeActions {
@@ -93,7 +93,7 @@ struct CatLocPlaces: View {
                     if virtual.updateFavorite(updated, replacing: place.id) {
                         editing = nil
                     } else {
-                        feedback.show("该坐标已在收藏中。")
+                        feedback.show(L("该坐标已在收藏中。"))
                     }
                 }
                 .catLocAlert(feedback)
@@ -101,12 +101,12 @@ struct CatLocPlaces: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
                 do {
                     try virtual.importLocationBackup(result.get())
-                    feedback.show("收藏与路线已合并。")
+                    feedback.show(L("收藏与路线已合并。"))
                 } catch {
                     feedback.show(error.localizedDescription)
                 }
             }
-            .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "CatLoc-收藏与路线") {
+            .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: L("CatLoc-收藏与路线")) {
                 if case .failure(let error) = $0 { feedback.show(error.localizedDescription) }
             }
         }
@@ -183,7 +183,7 @@ private struct FavoriteEditor: View {
                         place.name = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !place.name.isEmpty, CLLocationCoordinate2DIsValid(place.coordinate),
                               place.altitude?.isFinite != false else {
-                            feedback.show("请填写名称和有效的坐标。")
+                            feedback.show(L("请填写名称和有效的坐标。"))
                             return
                         }
                         save(place)
@@ -222,9 +222,9 @@ struct CoordinatesSheet: View {
         NavigationStack {
             Form {
                 Section("WGS-84") {
-                    field("纬度（−90 至 90）", text: $latitude)
-                    field("经度（−180 至 180）", text: $longitude)
-                    if mode == .accessory { field("海拔（米）", text: $altitude) }
+                    field(L("纬度（−90 至 90）"), text: $latitude)
+                    field(L("经度（−180 至 180）"), text: $longitude)
+                    if mode == .accessory { field(L("海拔（米）"), text: $altitude) }
                 }
             }
             .navigationTitle("输入坐标")
@@ -246,12 +246,12 @@ struct CoordinatesSheet: View {
     private func apply() {
         guard let lat = parse(latitude), let lon = parse(longitude),
               (-90...90).contains(lat), (-180...180).contains(lon) else {
-            feedback.show("请输入有效的经纬度。")
+            feedback.show(L("请输入有效的经纬度。"))
             return
         }
         let height = parse(altitude)
         if mode == .accessory, height == nil {
-            feedback.show("请输入有效的海拔。")
+            feedback.show(L("请输入有效的海拔。"))
             return
         }
         select(CLLocationCoordinate2D(latitude: lat, longitude: lon), height)

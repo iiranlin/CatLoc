@@ -21,7 +21,7 @@ final class MitmSessionCoordinator: ObservableObject {
     @Published private(set) var restoringRealLocation = false
     @Published private(set) var needsRestoreRefresh = false
     @Published private(set) var lastTarget: MitmTarget?
-    @Published private(set) var selectedName = "目标位置"
+    @Published private(set) var selectedName = L("目标位置")
     @Published var message: String?
     @Published var successAlertTitle: String?
     @Published private(set) var events: [ProtocolEvent] = []
@@ -41,27 +41,27 @@ final class MitmSessionCoordinator: ObservableObject {
 
     var statusLabel: String {
         switch phase {
-        case .idle: return restoringRealLocation ? "正在确认真实定位" : "待开始"
-        case .openingTunnel: return "正在启动 MITM 隧道"
+        case .idle: return restoringRealLocation ? L("正在确认真实定位") : L("待开始")
+        case .openingTunnel: return L("正在启动 MITM 隧道")
         case .active:
-            if locationConfirmed { return "系统已采用模拟位置" }
-            return needsLocationRefresh ? "等待刷新系统定位" : "等待系统采用位置"
-        case .stopping: return "正在停止"
+            if locationConfirmed { return L("系统已采用模拟位置") }
+            return needsLocationRefresh ? L("等待刷新系统定位") : L("等待系统采用位置")
+        case .stopping: return L("正在停止")
         case .failed(let reason): return reason
         }
     }
 
-    func start(target: TargetLocation, name: String = "目标位置") {
+    func start(target: TargetLocation, name: String = L("目标位置")) {
         guard !hasActiveWork else { return }
         #if targetEnvironment(simulator)
-        phase = .failed("启动 MITM 模拟需要真机 iPhone。")
+        phase = .failed(L("启动 MITM 模拟需要真机 iPhone。"))
         #else
         guard MitmCompatibility.isVulnerable else {
             phase = .failed(MitmCompatibility.unsupportedMessage)
             return
         }
         guard MitmTunnelController.isBundled else {
-            phase = .failed("当前安装包不包含 CatLocTunnel 扩展，无法启动 MITM 代理。")
+            phase = .failed(L("当前安装包不包含 CatLocTunnel 扩展，无法启动 MITM 代理。"))
             return
         }
         cancelRestoreMonitoring()
@@ -80,19 +80,19 @@ final class MitmSessionCoordinator: ObservableObject {
             if ok {
                 self.isActive = true
                 self.phase = .active
-                self.successAlertTitle = "尽量在室内操作。请前往「设置」→「隐私与安全性」→「定位服务」，关闭定位服务，等待 10 秒后重新开启。然后打开地图验证定位是否生效。如果没有效果，可以重启手机后再试。"
+                self.successAlertTitle = L("尽量在室内操作。请前往「设置」→「隐私与安全性」→「定位服务」，关闭定位服务，等待 10 秒后重新开启。然后打开地图验证定位是否生效。如果没有效果，可以重启手机后再试。")
                 self.beginMonitoring()
                 self.appendEvent("MITM 已连接", detail: "目标坐标已下发", isError: false)
             } else {
                 self.isActive = false
-                self.phase = .failed(self.tunnel.message ?? "无法启动 MITM 本机隧道。")
+                self.phase = .failed(self.tunnel.message ?? L("无法启动 MITM 本机隧道。"))
                 self.appendEvent("MITM 启动失败", detail: self.tunnel.message ?? "未知错误", isError: true)
             }
         }
         #endif
     }
 
-    func update(target: TargetLocation, name: String = "目标位置") {
+    func update(target: TargetLocation, name: String = L("目标位置")) {
         guard isActive else { return }
         let proxyTarget = makeTarget(for: target)
         currentTarget = proxyTarget
@@ -100,7 +100,7 @@ final class MitmSessionCoordinator: ObservableObject {
         selectedName = name
         tunnel.updateTarget(proxyTarget) { [weak self] in
             guard let self, self.isActive, self.currentTarget == proxyTarget else { return }
-            self.successAlertTitle = "尽量在室内操作。请前往「设置」→「隐私与安全性」→「定位服务」，关闭定位服务，等待 10 秒后重新开启。然后打开地图验证定位是否生效。如果没有效果，可以重启手机后再试。"
+            self.successAlertTitle = L("尽量在室内操作。请前往「设置」→「隐私与安全性」→「定位服务」，关闭定位服务，等待 10 秒后重新开启。然后打开地图验证定位是否生效。如果没有效果，可以重启手机后再试。")
         }
         locationConfirmed = false
         needsLocationRefresh = false

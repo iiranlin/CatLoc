@@ -110,7 +110,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                     return completionHandler(NSError(
                         domain: "CatLocMitm",
                         code: 1,
-                        userInfo: [NSLocalizedDescriptionKey: "无法启动 MITM 代理"]
+                        userInfo: [NSLocalizedDescriptionKey: L("无法启动 MITM 代理")]
                     ))
                 }
                 self.mitmProxyRunning = true
@@ -177,7 +177,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private func wlocLogTail() -> Data {
         guard let data = FileManager.default.contents(atPath: mitmLogPath) else {
-            return Data("暂无 MITM 日志。".utf8)
+            return Data(L("暂无 MITM 日志。").utf8)
         }
         let limit = 64 * 1024
         let tail = data.count > limit ? data.suffix(limit) : data

@@ -12,10 +12,10 @@ enum TravelMode: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
-        case .walk: return "步行"
-        case .run: return "跑步"
-        case .cycle: return "骑行"
-        case .drive: return "驾车"
+        case .walk: return L("步行")
+        case .run: return L("跑步")
+        case .cycle: return L("骑行")
+        case .drive: return L("驾车")
         }
     }
 
@@ -55,11 +55,11 @@ enum SpoofStatus: Equatable {
 
     var label: String {
         switch self {
-        case .idle: return "待开始"
-        case .connecting: return "正在连接"
-        case .active: return "定位运行中"
-        case .reconnecting: return "正在重连"
-        case .dropped: return "连接中断"
+        case .idle: return L("待开始")
+        case .connecting: return L("正在连接")
+        case .active: return L("定位运行中")
+        case .reconnecting: return L("正在重连")
+        case .dropped: return L("连接中断")
         }
     }
 
@@ -145,7 +145,7 @@ final class SpoofSession: ObservableObject {
     func teleport(to coordinate: CLLocationCoordinate2D?, pairing: PairingStore, tunnel: TunnelController) {
         guard requireSetup(pairing: pairing, tunnel: tunnel) else { return }
         guard let coordinate else {
-            lastError = "请先在地图选点或输入坐标。"
+            lastError = L("请先在地图选点或输入坐标。")
             return
         }
         pin = coordinate
@@ -199,7 +199,7 @@ final class SpoofSession: ObservableObject {
         guard requireSetup(pairing: pairing, tunnel: tunnel) else { return }
         let start = simulated ?? pin ?? locationKeeper.lastKnownCoordinate
         guard let start else {
-            lastError = "请先在地图选点或开始定位，再启用摇杆。"
+            lastError = L("请先在地图选点或开始定位，再启用摇杆。")
             return
         }
         if simulated == nil {
@@ -337,7 +337,7 @@ final class SpoofSession: ObservableObject {
         let data = try handle.read(upToCount: limit + 1) ?? Data()
         guard data.count <= limit,
               let backup = try? JSONDecoder().decode(LocationBackup.self, from: data), backup.isValid else {
-            throw NSError(domain: "CatLoc", code: 4, userInfo: [NSLocalizedDescriptionKey: "收藏与路线备份无效，或超过 20 MB。"])
+            throw NSError(domain: "CatLoc", code: 4, userInfo: [NSLocalizedDescriptionKey: L("收藏与路线备份无效，或超过 20 MB。")])
         }
         var favoriteIDs = Set(favorites.map(\.id))
         for place in backup.favorites where favoriteIDs.insert(place.id).inserted {
@@ -398,20 +398,20 @@ final class SpoofSession: ObservableObject {
         tunnel.refreshStatus()
         guard tunnel.isConnected else {
             if tunnel.kind == .external {
-                lastError = "请在外置隧道工具中连接本机回环，并确认右上角设置中的回环地址与外置隧道一致。"
+                lastError = L("请在外置隧道工具中连接本机回环，并确认右上角设置中的回环地址与外置隧道一致。")
             } else if tunnel.isBusy || ![NEVPNStatus.invalid, .disconnected].contains(tunnel.internalStatus) {
-                lastError = "内置隧道正在切换连接状态，请稍后再试。"
+                lastError = L("内置隧道正在切换连接状态，请稍后再试。")
             } else {
-                lastError = "请在右上角设置中点击「连接内置隧道」。"
+                lastError = L("请在右上角设置中点击「连接内置隧道」。")
             }
             return false
         }
 
         guard pairing.hasPairingFile else {
             if #available(iOS 27.0, *) {
-                lastError = "请在右上角设置中点击「本机配对」，根据提示完成配对。"
+                lastError = L("请在右上角设置中点击「本机配对」，根据提示完成配对。")
             } else {
-                lastError = "请在右上角设置中点击「导入配对文件」。配对文件通过电脑端获取。"
+                lastError = L("请在右上角设置中点击「导入配对文件」。配对文件通过电脑端获取。")
             }
             return false
         }
@@ -547,7 +547,7 @@ final class SpoofSession: ObservableObject {
     private func postDropNotification(_ message: String) {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         let content = UNMutableNotificationContent()
-        content.title = "Locus spoof dropped"
+        content.title = L("Locus spoof dropped")
         content.body = message
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)

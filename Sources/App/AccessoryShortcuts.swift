@@ -44,7 +44,7 @@ enum AccessoryShortcutCommand {
             return
         }
         if let message = accessory.alertMessage { throw AccessoryShortcutError.unavailable(message) }
-        guard accessory.snapshot.isRunning else { throw AccessoryShortcutError.unavailable("外设会话未启动。") }
+        guard accessory.snapshot.isRunning else { throw AccessoryShortcutError.unavailable(L("外设会话未启动。")) }
         UserDefaults.standard.set(LocationMode.accessory.rawValue, forKey: LocationMode.storageKey)
     }
 
@@ -98,9 +98,9 @@ private enum AccessoryShortcutError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidInput: return "请提供有效的坐标或收藏名称。"
-        case .busy: return "请先结束虚拟定位、外设检测或设备配对。"
-        case .itemNotFound: return "未找到指定的收藏地点或路线。"
+        case .invalidInput: return L("请提供有效的坐标或收藏名称。")
+        case .busy: return L("请先结束虚拟定位、外设检测或设备配对。")
+        case .itemNotFound: return L("未找到指定的收藏地点或路线。")
         case .unavailable(let message): return message
         }
     }

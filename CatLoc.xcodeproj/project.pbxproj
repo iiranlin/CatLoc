@@ -69,6 +69,12 @@
 		F7BAF38C6404E9B74B75FE40 /* RelocTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8750F4DB577BFA6CB6691BC6 /* RelocTheme.swift */; };
 		F8D9F83B4E71962432C49659 /* MitmTunnelConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E1D018AA90B4F381D4B511 /* MitmTunnelConfig.swift */; };
 		FA1D7616EDF3DF831CD5DF94 /* PairingDocumentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6FD6832113ABB5DD440C8CC /* PairingDocumentPicker.swift */; };
+		521E1378C10D12D24399A045 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E85560F2D8561ADFB5965BA0 /* Localizable.xcstrings */; };
+		49E948014E8506426A808B50 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 61D1B5282B9EDA744A82D3AB /* InfoPlist.xcstrings */; };
+		07727928088EADDBB2E9031C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C1744699EE70F1113EEA4B26 /* Localizable.xcstrings */; };
+		21D09422217174FE7B9134D6 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 00D18049331386778697011B /* InfoPlist.xcstrings */; };
+		37D2D4C071F95336A60C614D /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94338B01B0FC2B77A7042E2B /* L10n.swift */; };
+		900AC7BC810F94461FAAE91A /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9863A7A5AB12C781765FCF /* L10n.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -167,6 +173,12 @@
 		FAA8A978EB761E5D136CA2F3 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = System/Library/Frameworks/NetworkExtension.framework; sourceTree = SDKROOT; };
 		FC83B4E4BCF4D06BBF515DAE /* Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feedback.swift; sourceTree = "<group>"; };
 		FE02517388FEA5953E5EB3EC /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		E85560F2D8561ADFB5965BA0 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		61D1B5282B9EDA744A82D3AB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		C1744699EE70F1113EEA4B26 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		00D18049331386778697011B /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		94338B01B0FC2B77A7042E2B /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
+		DA9863A7A5AB12C781765FCF /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -204,6 +216,9 @@
 				74CBCEE64A4D88C0F1B99804 /* MitmTarget.swift */,
 				4B78A9A8221C5AC3F945D4C0 /* PacketTunnelProvider.swift */,
 				379E01DAFB1892ECA66D9F65 /* Tunnel.entitlements */,
+				DA9863A7A5AB12C781765FCF /* L10n.swift */,
+				00D18049331386778697011B /* InfoPlist.xcstrings */,
+				C1744699EE70F1113EEA4B26 /* Localizable.xcstrings */,
 			);
 			path = Tunnel;
 			sourceTree = "<group>";
@@ -213,6 +228,7 @@
 			children = (
 				185DF3D9E7E627213103D76C /* Assets.xcassets */,
 				341AE5CEE917AEF04996BDFA /* MFi */,
+				61D1B5282B9EDA744A82D3AB /* InfoPlist.xcstrings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -238,6 +254,8 @@
 				D4580D6D8BEFCFEBC2E58C38 /* SavedPlace.swift */,
 				29944CAD105C004EE704467C /* Theme.swift */,
 				319FB9B1C2B6A9CA8398D6A7 /* TunnelController.swift */,
+				94338B01B0FC2B77A7042E2B /* L10n.swift */,
+				E85560F2D8561ADFB5965BA0 /* Localizable.xcstrings */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -394,6 +412,7 @@
 			buildPhases = (
 				2CC14468666C6F2219779032 /* Sources */,
 				B9178F586FB5B4E34595D2BB /* Frameworks */,
+				1697AA7CC9AC0D049869FF63 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -445,11 +464,13 @@
 				};
 			};
 			buildConfigurationList = 925C0A3EEF9677E820349E77 /* Build configuration list for PBXProject "CatLoc" */;
-			developmentRegion = en;
+			developmentRegion = zh-Hans;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
 				en,
+				zh-Hans,
+				ar,
 			);
 			mainGroup = D4D6BC8262B192C4117C64F7;
 			minimizedProjectReferenceProxies = 1;
@@ -471,6 +492,17 @@
 			files = (
 				D3D37E2F9400773023017B63 /* Assets.xcassets in Resources */,
 				84504C8ABBEAC99B9292352E /* MFi in Resources */,
+				521E1378C10D12D24399A045 /* Localizable.xcstrings in Resources */,
+				49E948014E8506426A808B50 /* InfoPlist.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1697AA7CC9AC0D049869FF63 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				07727928088EADDBB2E9031C /* Localizable.xcstrings in Resources */,
+				21D09422217174FE7B9134D6 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -485,6 +517,7 @@
 				DCA09A50100FBACFB08564B3 /* Constants.swift in Sources */,
 				5629DBF4246CF83A75E54507 /* MitmTarget.swift in Sources */,
 				271F51773568FA8248AD6B8D /* PacketTunnelProvider.swift in Sources */,
+				900AC7BC810F94461FAAE91A /* L10n.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -538,6 +571,7 @@
 				47227C9782EA6F28E91E6508 /* SpoofSession.swift in Sources */,
 				D66A41A9A424F2BB82561B99 /* Theme.swift in Sources */,
 				649A6B3387D6CD6B5911B5CB /* TunnelController.swift in Sources */,
+				37D2D4C071F95336A60C614D /* L10n.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

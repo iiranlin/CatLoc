@@ -111,13 +111,13 @@ struct CatLocSettings: View {
             Text("本机隧道")
         } footer: {
             Text(tunnel.kind == .external
-                 ? "请在 Shadowrocket 或其他支持本机回环的代理中启用隧道，回环地址需与上方一致。"
-                 : "首次连接时请允许 iOS 添加 VPN 配置。隧道只处理配置的本机回环地址。")
+                 ? L("请在 Shadowrocket 或其他支持本机回环的代理中启用隧道，回环地址需与上方一致。")
+                 : L("首次连接时请允许 iOS 添加 VPN 配置。隧道只处理配置的本机回环地址。"))
         }
     }
 
     private var tunnelActionTitle: String {
-        return [.invalid, .disconnected].contains(tunnel.internalStatus) ? "连接内置隧道" : "断开内置隧道"
+        return [.invalid, .disconnected].contains(tunnel.internalStatus) ? L("连接内置隧道") : L("断开内置隧道")
     }
 
     private var mitmSection: some View {
@@ -129,7 +129,7 @@ struct CatLocSettings: View {
                 Label("隧道状态", systemImage: "network")
             }
             LabeledContent {
-                Text(MitmCompatibility.isVulnerable ? "系统版本可尝试" : "系统已修复")
+                Text(MitmCompatibility.isVulnerable ? L("系统版本可尝试") : L("系统已修复"))
                     .foregroundStyle(MitmCompatibility.isVulnerable ? .green : .red)
             } label: {
                 Label("兼容性", systemImage: "checkmark.shield")
@@ -155,7 +155,7 @@ struct CatLocSettings: View {
 
     private var pairingSection: some View {
         Section {
-            LabeledContent("虚拟", value: pairing.hasPairingFile ? "远程配对已保存" : "尚未配对")
+            LabeledContent("虚拟", value: pairing.hasPairingFile ? L("远程配对已保存") : L("尚未配对"))
 
             if devicePairing.isRunning || devicePairing.error != nil {
                 pairingGuide
@@ -184,7 +184,7 @@ struct CatLocSettings: View {
 
             if pairing.hasPairingFile || accessory.pairingStatus.isLoaded {
                 Button("移除配对记录", role: .destructive) {
-                    feedback.confirm(title: "移除配对记录", message: "移除后需要重新配对或导入文件才能使用定位。", button: "移除") {
+                    feedback.confirm(title: L("移除配对记录"), message: L("移除后需要重新配对或导入文件才能使用定位。"), button: L("移除")) {
                         do {
                             try pairing.removePairing()
                             accessory.removePairingFile()
@@ -218,7 +218,7 @@ struct CatLocSettings: View {
             if devicePairing.isRunning {
                 HStack {
                     if floatingGuide.isSupported {
-                        Button(floatingGuide.isActive ? "隐藏悬浮窗" : "打开悬浮窗") {
+                        Button(floatingGuide.isActive ? L("隐藏悬浮窗") : L("打开悬浮窗")) {
                             devicePairing.toggleFloatingGuide()
                         }
                     }
@@ -256,7 +256,7 @@ struct CatLocSettings: View {
 
             DisclosureGroup("高级选项", isExpanded: $showAdvanced) {
                 Stepper(value: $accessory.intervalSeconds, in: 1...10, step: 0.5) {
-                    Text("发送间隔 · \(accessory.intervalSeconds, specifier: "%.1f") 秒")
+                    Text(String(format: L("发送间隔 · %.1f 秒"), accessory.intervalSeconds))
                 }
                 Picker("会话时长", selection: $accessory.durationSeconds) {
                     Text("持续运行").tag(0.0)
@@ -273,7 +273,7 @@ struct CatLocSettings: View {
         do {
             try importData(read())
         } catch {
-            feedback.show("导入配对文件失败：\(error.localizedDescription)")
+            feedback.show(String(format: L("导入配对文件失败：%@"), error.localizedDescription))
         }
     }
 }

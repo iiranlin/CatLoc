@@ -17,8 +17,8 @@ enum LocationMode: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .virtual: return "虚拟"
-        case .accessory: return "外设"
+        case .virtual: return L("虚拟")
+        case .accessory: return L("外设")
         case .mitm: return "MITM"
         }
     }
@@ -317,14 +317,14 @@ struct CatLocRoot: View {
     private func requestMode(_ target: LocationMode) {
         guard target != mode else { return }
         guard !devicePairing.isRunning else {
-            feedback.show("请先完成或取消本机配对，再切换模式。")
+            feedback.show(L("请先完成或取消本机配对，再切换模式。"))
             return
         }
         if hasActiveLocation {
             feedback.confirm(
-                title: "切换到\(target.title)",
-                message: "切换会停止当前定位。虚拟模式需要配对与隧道，外设模式使用本机直连。",
-                button: "停止并切换"
+                title: String(format: L("切换到%@"), target.title),
+                message: L("切换会停止当前定位。虚拟模式需要配对与隧道，外设模式使用本机直连。"),
+                button: L("停止并切换")
             ) {
                 guard !virtual.hasActiveWork || virtual.stop() else { return }
                 if accessory.snapshot.isRunning { accessory.stopAndRestore() }
@@ -343,7 +343,7 @@ struct CatLocRoot: View {
     }
 
     private func confirmStopAccessory() {
-        feedback.confirm(title: "停止外设定位", message: "停止外设会话后，系统将恢复使用真实位置。", button: "停止定位") {
+        feedback.confirm(title: L("停止外设定位"), message: L("停止外设会话后，系统将恢复使用真实位置。"), button: L("停止定位")) {
             accessory.stopAndRestore()
         }
     }
@@ -360,7 +360,7 @@ struct CatLocRoot: View {
         do {
             try pairing.installRemotePairing(remotePairing)
         } catch {
-            feedback.show("无法为虚拟模式保存配对记录：\(error.localizedDescription)")
+            feedback.show(String(format: L("无法为虚拟模式保存配对记录：%@"), error.localizedDescription))
         }
     }
 
@@ -370,12 +370,12 @@ struct CatLocRoot: View {
         }
         let (normalized, saved) = try CredentialStore.validatePairingData(data)
         guard case .remotePairing = saved else {
-            throw PairingImportError.invalidFormat("虚拟模式需要 RPPairing 文件。")
+            throw PairingImportError.invalidFormat(L("虚拟模式需要 RPPairing 文件。"))
         }
         try pairing.installRemotePairing(normalized)
         _ = try accessory.store.importPairingData(normalized)
         accessory.reloadPairing()
-        feedback.show("虚拟模式的远程配对文件已导入。")
+        feedback.show(L("虚拟模式的远程配对文件已导入。"))
     }
 
     private func openURL(_ url: URL) {
@@ -398,7 +398,7 @@ struct CatLocRoot: View {
             do {
                 try importPairingData(pairing.readPairingFile(url))
             } catch {
-                feedback.show("导入配对文件失败：\(error.localizedDescription)")
+                feedback.show(String(format: L("导入配对文件失败：%@"), error.localizedDescription))
             }
         default:
             break
@@ -463,5 +463,5 @@ struct ModeSwitch: View {
 
 struct CatLocImportError: LocalizedError {
     static let deviceBusy = CatLocImportError()
-    var errorDescription: String? { "请先结束当前的定位、配对或连接检测，再导入配对文件。" }
+    var errorDescription: String? { L("请先结束当前的定位、配对或连接检测，再导入配对文件。") }
 }

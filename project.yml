@@ -1,5 +1,7 @@
 name: CatLoc
 options:
+  developmentLanguage: zh-Hans
+  knownRegions: [Base, en, zh-Hans, ar]
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -23,6 +25,7 @@ targets:
         buildPhase: resources
       - path: Resources/Assets.xcassets
         optional: true
+      - path: Resources/InfoPlist.xcstrings
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.catloc.ios
@@ -58,6 +61,7 @@ targets:
       path: Tunnel/Info.plist
       properties:
         CFBundleDisplayName: CatLoc 隧道
+        CFBundleLocalizations: [zh-Hans, ar]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

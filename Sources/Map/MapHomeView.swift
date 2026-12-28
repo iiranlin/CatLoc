@@ -120,7 +120,7 @@ struct MapHomeView: View {
                         }
                     }
                     if let sim = activePosition {
-                        Annotation("定位会话坐标", coordinate: sim) {
+                        Annotation(L("定位会话坐标"), coordinate: sim) {
                             ZStack {
                                 Circle().fill(mode.accent.opacity(0.25)).frame(width: 44, height: 44)
                                 if mode == .accessory, let location = accessory.movingLocation, location.speedKnots > 0 {
@@ -260,7 +260,7 @@ struct MapHomeView: View {
             let beginDistance = MotionGeometry.distance(end, first)
             let endDistance = MotionGeometry.distance(end, last)
             guard min(beginDistance, endDistance) <= 50 else {
-                feedback.show("请从现有路线终点附近开始续画。")
+                feedback.show(L("请从现有路线终点附近开始续画。"))
                 return
             }
             let extensionPoints = endDistance < beginDistance ? Array(drawnPath.reversed()) : drawnPath
@@ -360,15 +360,15 @@ struct MapHomeView: View {
 
     private var mapChromeButtons: some View {
         HStack(spacing: 1) {
-            chromeIconButton("square.3.layers.3d", title: "切换地图样式") {
+            chromeIconButton("square.3.layers.3d", title: L("切换地图样式")) {
                 switch accessory.mapStyle {
                 case .standard: accessory.mapStyle = .hybrid
                 case .hybrid: accessory.mapStyle = .satellite
                 case .satellite: accessory.mapStyle = .standard
                 }
             }
-            chromeIconButton("number", title: "输入坐标", action: openCoordinates)
-            chromeIconButton("point.topleft.down.to.point.bottomright.curvepath", title: "路线与 GPX") {
+            chromeIconButton("number", title: L("输入坐标"), action: openCoordinates)
+            chromeIconButton("point.topleft.down.to.point.bottomright.curvepath", title: L("路线与 GPX")) {
                 showRouteSheet = true
             }
             if mode == .accessory, !drawMode, routeCoords.count > 1 {
@@ -387,7 +387,7 @@ struct MapHomeView: View {
             } else {
                 chromeIconButton(
                     drawMode ? "pencil.tip.crop.circle.badge.minus" : "pencil.tip.crop.circle",
-                    title: drawMode ? "取消绘制路线" : "绘制路线"
+                    title: drawMode ? L("取消绘制路线") : L("绘制路线")
                 ) {
                     drawMode.toggle()
                     if !drawMode {
@@ -398,10 +398,10 @@ struct MapHomeView: View {
             }
 
             if let selection {
-                chromeIconButton("star.circle", title: "收藏当前位置") {
+                chromeIconButton("star.circle", title: L("收藏当前位置")) {
                     let name = session.suggestedFavoriteName(for: selection.coordinate, fallback: selection.name)
                     session.addFavorite(name: name, coordinate: selection.coordinate, altitude: selection.altitude)
-                    feedback.show("当前位置已加入收藏。")
+                    feedback.show(L("当前位置已加入收藏。"))
                 }
             }
         }
@@ -474,7 +474,7 @@ struct MapHomeView: View {
                 search.query = ""
                 searchFocused = false
             } catch {
-                if !Task.isCancelled { feedback.show("无法加载这个地点。") }
+                if !Task.isCancelled { feedback.show(L("无法加载这个地点。")) }
             }
         }
     }
@@ -483,7 +483,7 @@ struct MapHomeView: View {
         let current = mode == .virtual ? session.simulated : (mode == .mitm ? mitm.lastTarget.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } : (accessory.snapshot.isRunning ? accessory.currentTarget.coordinate : nil))
         guard let start = routeStart ?? current ?? selection?.coordinate,
               let end = routeEnd else {
-            feedback.show("请设置路线起点和终点。")
+            feedback.show(L("请设置路线起点和终点。"))
             return
         }
         cancelRouteBuild()
@@ -514,7 +514,7 @@ struct MapHomeView: View {
                 try Task.checkCancellation()
                 setRoute(coordinates)
             } catch {
-                if !Task.isCancelled { feedback.show("无法规划路线：\(error.localizedDescription)") }
+                if !Task.isCancelled { feedback.show(String(format: L("无法规划路线：%@"), error.localizedDescription)) }
             }
         }
     }
@@ -528,7 +528,7 @@ struct MapHomeView: View {
     private func playRoute() {
         let path = routePath
         guard path.count >= 2 else {
-            feedback.show("请先规划、绘制或导入路线。")
+            feedback.show(L("请先规划、绘制或导入路线。"))
             return
         }
         showRouteSheet = false
@@ -536,10 +536,10 @@ struct MapHomeView: View {
             accessory.followRoute(path, options: routeOptions)
         } else if mode == .mitm {
             guard let target = routeTarget(from: path.first) else {
-                feedback.show("MITM 路线需要目标坐标。")
+                feedback.show(L("MITM 路线需要目标坐标。"))
                 return
             }
-            mitm.start(target: target, name: "路线起点")
+            mitm.start(target: target, name: L("路线起点"))
         } else {
             session.followRoute(path, pairing: pairing, tunnel: tunnel)
         }
@@ -583,7 +583,7 @@ struct MapHomeView: View {
     private func makeGPX() -> GPXDocument? {
         let path = routePath
         guard !path.isEmpty else {
-            feedback.show("当前没有可以导出的路线。")
+            feedback.show(L("当前没有可以导出的路线。"))
             return nil
         }
         return GPXDocument(contents: Data(GPXCodec.export(path).utf8))

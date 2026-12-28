@@ -65,16 +65,16 @@ final class MitmTunnelController: ObservableObject {
 
     var title: String {
         #if targetEnvironment(simulator)
-        return "模拟器不支持 MITM 隧道"
+        return L("模拟器不支持 MITM 隧道")
         #else
-        if isBusy { return "正在配置 MITM 隧道" }
+        if isBusy { return L("正在配置 MITM 隧道") }
         switch status {
-        case .unavailable: return "安装包未包含隧道扩展"
-        case .notConfigured: return "MITM 隧道未配置"
-        case .disconnected: return "MITM 隧道未连接"
-        case .connecting: return "MITM 隧道连接中"
-        case .connected: return "MITM 隧道已连接"
-        case .disconnecting: return "MITM 隧道断开中"
+        case .unavailable: return L("安装包未包含隧道扩展")
+        case .notConfigured: return L("MITM 隧道未配置")
+        case .disconnected: return L("MITM 隧道未连接")
+        case .connecting: return L("MITM 隧道连接中")
+        case .connected: return L("MITM 隧道已连接")
+        case .disconnecting: return L("MITM 隧道断开中")
         case .failed(let reason): return reason
         }
         #endif
@@ -123,13 +123,13 @@ final class MitmTunnelController: ObservableObject {
     func startMitm(target: MitmTarget) async -> Bool {
         guard Self.isBundled else {
             status = .unavailable
-            message = "当前安装包不包含 CatLocTunnel 扩展，无法启动 MITM 代理。"
+            message = L("当前安装包不包含 CatLocTunnel 扩展，无法启动 MITM 代理。")
             return false
         }
         if manager == nil { await prepare() }
         await settleExistingTunnelIfNeeded()
         if status == .disconnecting {
-            message = "VPN 正在断开，请稍候片刻后重试。"
+            message = L("VPN 正在断开，请稍候片刻后重试。")
             return false
         }
 
@@ -193,7 +193,7 @@ final class MitmTunnelController: ObservableObject {
 
     func fetchLog(completion: @escaping (String) -> Void) {
         guard let url = URL(string: "http://127.0.0.1:\(MitmTunnelConfiguration.adminPort)/log") else {
-            completion("MITM 隧道未运行，暂无日志。")
+            completion(L("MITM 隧道未运行，暂无日志。"))
             return
         }
         var request = URLRequest(url: url, timeoutInterval: 2)
@@ -203,7 +203,7 @@ final class MitmTunnelController: ObservableObject {
             if let data {
                 text = String(decoding: data, as: UTF8.self)
             } else {
-                text = "无法连接 MITM 管理接口（\(error?.localizedDescription ?? "未知错误")）"
+                text = String(format: L("无法连接 MITM 管理接口（%@）"), error?.localizedDescription ?? L("未知错误"))
             }
             DispatchQueue.main.async { completion(text) }
         }.resume()
@@ -304,7 +304,7 @@ final class MitmTunnelController: ObservableObject {
             MitmTunnelConfiguration.targetKey: MitmTunnelConfiguration.encodeTarget(target)
         ]
         manager.protocolConfiguration = proto
-        manager.localizedDescription = "CatLoc MITM 隧道"
+        manager.localizedDescription = L("CatLoc MITM 隧道")
         manager.isEnabled = true
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
@@ -346,7 +346,7 @@ final class MitmTunnelController: ObservableObject {
         let nsError = error as NSError
         if nsError.domain == NEVPNErrorDomain,
            NEVPNError.Code(rawValue: nsError.code) == .configurationInvalid {
-            return "系统拒绝了隧道配置。多数情况是签名证书缺少 Network Extension 权限——免费开发者证书无法启用该权限，需要用付费或企业证书重新签名。"
+            return L("系统拒绝了隧道配置。多数情况是签名证书缺少 Network Extension 权限——免费开发者证书无法启用该权限，需要用付费或企业证书重新签名。")
         }
         return error.localizedDescription
     }

@@ -13,6 +13,7 @@ struct ProtocolLogsView: View {
         case nmea = "NMEA"
         case errors = "错误"
         var id: String { rawValue }
+        var title: String { L(rawValue) }
     }
 
     init(viewModel: RelocViewModel) {
@@ -65,7 +66,7 @@ struct ProtocolLogsView: View {
                             RelocTheme.hapticLight()
                             categoryFilter = cat
                         } label: {
-                            Text(cat.rawValue)
+                            Text(cat.title)
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
@@ -126,6 +127,8 @@ struct ProtocolLogsView: View {
                             .listRowInsets(EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14))
                         }
                         .listStyle(.plain)
+                        // Protocol log rows stay left-to-right inside an RTL interface.
+                        .environment(\.layoutDirection, .leftToRight)
                         .onChange(of: viewModel.events.count) { _, _ in
                             if let last = filteredEvents.last {
                                 withAnimation {
@@ -172,7 +175,7 @@ struct ProtocolLogsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("CoreLocation 实时实测")
                         .font(.subheadline.weight(.semibold))
-                    Text(monitor.isMonitoring ? "正在实时读取系统上报定位来源" : "验证系统是否识别为外设 GPS")
+                    Text(monitor.isMonitoring ? L("正在实时读取系统上报定位来源") : L("验证系统是否识别为外设 GPS"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -185,7 +188,7 @@ struct ProtocolLogsView: View {
                         monitor.requestAndStart()
                     }
                 } label: {
-                    Text(monitor.isMonitoring ? "停止" : "开始实测")
+                    Text(monitor.isMonitoring ? L("停止") : L("开始实测"))
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -199,19 +202,19 @@ struct ProtocolLogsView: View {
 
             if let t = monitor.latest {
                 HStack(spacing: 8) {
-                    telemetryMetric(label: "纬度 / 经度", value: String(format: "%.5f, %.5f", t.latitude, t.longitude))
-                    telemetryMetric(label: "精度 / 海拔", value: String(format: "±%.1fm · %.0fm", t.horizontalAccuracy, t.altitude))
+                    telemetryMetric(label: L("纬度 / 经度"), value: String(format: "%.5f, %.5f", t.latitude, t.longitude))
+                    telemetryMetric(label: L("精度 / 海拔"), value: String(format: "±%.1fm · %.0fm", t.horizontalAccuracy, t.altitude))
                 }
 
                 HStack(spacing: 8) {
                     flagBadge(
-                        title: "软件模拟",
+                        title: L("软件模拟"),
                         key: "isSimulatedBySoftware",
                         value: t.isSimulatedBySoftware,
                         goodWhen: false
                     )
                     flagBadge(
-                        title: "外设来源",
+                        title: L("外设来源"),
                         key: "isProducedByAccessory",
                         value: t.isProducedByAccessory,
                         goodWhen: true

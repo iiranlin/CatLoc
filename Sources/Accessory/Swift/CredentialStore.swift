@@ -11,9 +11,9 @@ public enum AppAppearanceMode: String, CaseIterable, Codable, Identifiable, Send
 
     public var title: String {
         switch self {
-        case .system: return "跟随系统"
-        case .light: return "浅色"
-        case .dark: return "深色"
+        case .system: return L("跟随系统")
+        case .light: return L("浅色")
+        case .dark: return L("深色")
         }
     }
 
@@ -35,9 +35,9 @@ public enum MapDisplayStyle: String, CaseIterable, Codable, Identifiable, Sendab
 
     public var title: String {
         switch self {
-        case .standard: return "标准"
-        case .satellite: return "卫星"
-        case .hybrid: return "混合"
+        case .standard: return L("标准")
+        case .satellite: return L("卫星")
+        case .hybrid: return L("混合")
         }
     }
 }
@@ -95,7 +95,7 @@ public enum PairingImportError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .oversized:
-            return "配对文件体积异常。"
+            return L("配对文件体积异常。")
         case .invalidFormat(let detail):
             return detail
         }
@@ -265,7 +265,7 @@ public final class CredentialStore {
             throw PairingImportError.oversized
         }
         guard let dict = try PropertyListSerialization.propertyList(from: raw, format: nil) as? [String: Any] else {
-            throw PairingImportError.invalidFormat("配对文件必须是有效的 plist 格式。")
+            throw PairingImportError.invalidFormat(L("配对文件必须是有效的 plist 格式。"))
         }
         let xml = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
 
@@ -275,7 +275,7 @@ public final class CredentialStore {
            !identifier.isEmpty {
             guard let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey),
                   key.publicKey.rawRepresentation == publicKey else {
-                throw PairingImportError.invalidFormat("Remote Pairing 配对文件中的 Ed25519 公私钥不匹配。")
+                throw PairingImportError.invalidFormat(L("Remote Pairing 配对文件中的 Ed25519 公私钥不匹配。"))
             }
             return (xml, .remotePairing(data: xml, identifier: identifier))
         }
@@ -303,7 +303,7 @@ public final class CredentialStore {
     @discardableResult
     public func saveOnDevicePairedIdentity(_ rawRecord: Data, hostIRK: Data, udid: String) throws -> SavedPairing {
         guard hostIRK.count == 16 else {
-            throw PairingImportError.invalidFormat("配对主机身份无效。")
+            throw PairingImportError.invalidFormat(L("配对主机身份无效。"))
         }
         var dict = (try PropertyListSerialization.propertyList(from: rawRecord, format: nil) as? [String: Any]) ?? [:]
         dict["reloc_host_irk"] = hostIRK

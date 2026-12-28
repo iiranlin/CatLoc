@@ -1,0 +1,57 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم CatLoc الشبكة المحلية للاقتران بهذا الـ iPhone والاتصال بخدمات الجهاز عبر النفق المحدد."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CatLoc 使用本地网络配对这台 iPhone，并通过选定的隧道连接设备服务。"
+          }
+        }
+      }
+    },
+    "NSLocationAlwaysAndWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يُبقي CatLoc جلسة الموقع نشطة في الخلفية، ويستعيد الموقع الحقيقي بعد الإيقاف."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CatLoc 在后台保持定位会话，并在停止后恢复真实定位。"
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم CatLoc الموقع لعرض موقعك الحالي والتحقق من نتيجة تحديد الموقع."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CatLoc 使用定位来显示当前位置和验证定位结果。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

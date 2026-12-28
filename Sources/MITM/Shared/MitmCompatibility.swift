@@ -28,6 +28,6 @@ enum MitmCompatibility {
     }
 
     static var unsupportedMessage: String {
-        "当前系统版本已修复 MITM 所需漏洞，WLOC 代理不可用。需要 iOS 26.x，或 iOS 27.3.1 / 18.7.13 / 17.7.12 之前的版本。"
+        L("当前系统版本已修复 MITM 所需漏洞，WLOC 代理不可用。需要 iOS 26.x，或 iOS 27.3.1 / 18.7.13 / 17.7.12 之前的版本。")
     }
 }

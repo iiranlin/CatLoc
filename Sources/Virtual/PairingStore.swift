@@ -94,5 +94,5 @@ final class PairingStore: ObservableObject {
 enum VirtualPairingImportError: LocalizedError {
     case emptyClipboard
 
-    var errorDescription: String? { "剪贴板没有配对文件，请复制配对 plist 或从文件导入。" }
+    var errorDescription: String? { L("剪贴板没有配对文件，请复制配对 plist 或从文件导入。") }
 }

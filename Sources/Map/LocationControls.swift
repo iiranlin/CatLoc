@@ -26,14 +26,14 @@ struct LocationControls: View {
         if mode == .virtual { return virtual.status.label }
         if mode == .mitm { return mitm.statusLabel }
         if !accessory.snapshot.isRunning {
-            return accessory.snapshot.lastError == nil ? "待开始" : "连接中断"
+            return accessory.snapshot.lastError == nil ? L("待开始") : L("连接中断")
         }
-        if accessory.snapshot.mode == .probe { return "正在检测外设" }
+        if accessory.snapshot.mode == .probe { return L("正在检测外设") }
         if accessory.snapshot.packetsAcknowledged > 0 {
             let sample = monitor.freshSample(since: accessory.sessionStartedAt ?? .distantPast)
-            return sample?.isProducedByAccessory == true ? "系统已采用外设位置" : "等待系统采用外设位置"
+            return sample?.isProducedByAccessory == true ? L("系统已采用外设位置") : L("等待系统采用外设位置")
         }
-        return "正在连接外设"
+        return L("正在连接外设")
     }
 
     private var isRunning: Bool {
@@ -48,7 +48,7 @@ struct LocationControls: View {
         if let selection {
             return String(format: "%.5f, %.5f", selection.latitude, selection.longitude)
         }
-        return "在地图上选点"
+        return L("在地图上选点")
     }
 
     private var accessoryTarget: TargetLocation? {
@@ -75,7 +75,7 @@ struct LocationControls: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     JoystickPad(accent: mode.accent, onChange: accessory.updateJoystick)
                         .frame(width: 148, height: 148)
-                    Button(accessory.cruiseLocked ? "解除巡航" : "锁定航向", systemImage: accessory.cruiseLocked ? "lock.open" : "lock") {
+                    Button(accessory.cruiseLocked ? L("解除巡航") : L("锁定航向"), systemImage: accessory.cruiseLocked ? "lock.open" : "lock") {
                         accessory.toggleCruise()
                     }
                     .font(.caption.weight(.semibold))
@@ -114,7 +114,7 @@ struct LocationControls: View {
                         .accessibilityHint("自定义配速")
                         if let distance = accessory.routeDistance {
                             Spacer()
-                            let distanceText = String(format: "%.2f 公里", distance / 1_000)
+                            let distanceText = String(format: L("%.2f 公里"), distance / 1_000)
                             Text(distanceText)
                                 .font(.caption.monospacedDigit())
                                 .accessibilityLabel("路线已行进里程")
@@ -123,11 +123,11 @@ struct LocationControls: View {
                 }
 
                 HStack(spacing: 8) {
-                    tool("star", title: "收藏与最近使用", action: openPlaces)
+                    tool("star", title: L("收藏与最近使用"), action: openPlaces)
                     if mode == .virtual {
                         tool(
                             virtual.joystickActive ? "gamecontroller.fill" : "gamecontroller",
-                            title: virtual.joystickActive ? "关闭摇杆" : "开启摇杆"
+                            title: virtual.joystickActive ? L("关闭摇杆") : L("开启摇杆")
                         ) {
                             if virtual.joystickActive {
                                 virtual.stopJoystick()
@@ -137,13 +137,13 @@ struct LocationControls: View {
                             }
                         }
                     } else if mode == .mitm {
-                        tool("network", title: "MITM 隧道状态") { feedback.show(mitm.tunnel.title) }
+                        tool("network", title: L("MITM 隧道状态")) { feedback.show(mitm.tunnel.title) }
                     } else if accessory.routeDistance != nil {
-                        tool("pause.circle", title: "结束路线移动") { accessory.stopMotion() }
+                        tool("pause.circle", title: L("结束路线移动")) { accessory.stopMotion() }
                     } else {
                         tool(
                             accessory.joystickActive ? "gamecontroller.fill" : "gamecontroller",
-                            title: accessory.joystickActive ? "关闭外设摇杆" : "开启外设摇杆"
+                            title: accessory.joystickActive ? L("关闭外设摇杆") : L("开启外设摇杆")
                         ) {
                             if accessory.joystickActive {
                                 accessory.stopMotion()
@@ -155,9 +155,9 @@ struct LocationControls: View {
 
                     if mode == .virtual {
                         if virtual.hasActiveWork {
-                            primary("停止定位", icon: "stop.fill", destructive: true) { virtual.stop() }
+                            primary(L("停止定位"), icon: "stop.fill", destructive: true) { virtual.stop() }
                         } else {
-                            primary("开始定位", icon: "location.fill") {
+                            primary(L("开始定位"), icon: "location.fill") {
                                 virtual.teleport(to: selection?.coordinate, pairing: pairing, tunnel: tunnel)
                             }
                         }
@@ -165,36 +165,36 @@ struct LocationControls: View {
                         if mitm.isActive {
                             if let target = accessoryTarget,
                                mitm.lastTarget.map({ $0.latitude != target.latitude || $0.longitude != target.longitude || $0.altitude != target.altitude }) ?? true {
-                                primary("更新位置", icon: "location.fill") {
-                                    mitm.update(target: target, name: selection?.name ?? "目标位置")
+                                primary(L("更新位置"), icon: "location.fill") {
+                                    mitm.update(target: target, name: selection?.name ?? L("目标位置"))
                                 }
-                                tool("stop.fill", title: "停止 MITM 定位") { mitm.stop() }
+                                tool("stop.fill", title: L("停止 MITM 定位")) { mitm.stop() }
                             } else {
-                                primary("停止定位", icon: "stop.fill", destructive: true) { mitm.stop() }
+                                primary(L("停止定位"), icon: "stop.fill", destructive: true) { mitm.stop() }
                             }
                         } else {
-                            primary("开始 MITM 定位", icon: "shield.lefthalf.filled") {
+                            primary(L("开始 MITM 定位"), icon: "shield.lefthalf.filled") {
                                 guard let target = accessoryTarget else {
-                                    feedback.show("请先在地图选点或输入坐标。")
+                                    feedback.show(L("请先在地图选点或输入坐标。"))
                                     return
                                 }
-                                mitm.start(target: target, name: selection?.name ?? "目标位置")
+                                mitm.start(target: target, name: selection?.name ?? L("目标位置"))
                             }
                         }
                     } else if accessory.snapshot.isRunning {
                         if let target = accessoryTarget, target != accessory.currentTarget, accessory.snapshot.mode == .send {
-                            primary("更新位置", icon: "location.fill") {
+                            primary(L("更新位置"), icon: "location.fill") {
                                 accessory.selectWGSLocation(target, name: selection?.name)
                                 accessory.applyPendingLocationUpdate()
                             }
-                            tool("stop.fill", title: "停止外设定位", action: stopAccessory)
+                            tool("stop.fill", title: L("停止外设定位"), action: stopAccessory)
                         } else {
-                            primary("停止定位", icon: "stop.fill", destructive: true, action: stopAccessory)
+                            primary(L("停止定位"), icon: "stop.fill", destructive: true, action: stopAccessory)
                         }
                     } else {
-                        primary("开始外设定位", icon: "location.fill") {
+                        primary(L("开始外设定位"), icon: "location.fill") {
                             guard let target = accessoryTarget else {
-                                feedback.show("请先在地图选点或输入坐标。")
+                                feedback.show(L("请先在地图选点或输入坐标。"))
                                 return
                             }
                             accessory.selectWGSLocation(target, name: selection?.name)
@@ -245,7 +245,7 @@ struct LocationControls: View {
                 setEventsExpanded(!eventsExpanded)
             } label: {
                 Label(
-                    eventsExpanded ? "下滑收起事件" : "上滑查看事件",
+                    eventsExpanded ? L("下滑收起事件") : L("上滑查看事件"),
                     systemImage: eventsExpanded ? "chevron.down" : "chevron.up"
                 )
                 .font(.caption.weight(.medium))
@@ -254,7 +254,7 @@ struct LocationControls: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(eventsExpanded ? "收起最近事件" : "展开最近事件")
+            .accessibilityLabel(eventsExpanded ? L("收起最近事件") : L("展开最近事件"))
 
             if eventsExpanded {
                 let events = mode == .virtual ? virtual.events : (mode == .mitm ? mitm.events : accessory.events)
@@ -293,20 +293,20 @@ struct LocationControls: View {
         }
         switch event.name {
         case "session_started", "operation_failed": return event.detail
-        case "pairing_auto_imported": return "已导入配对记录"
-        case "connection_verified": return "设备连接已验证"
-        case "connection_check_failed": return "设备连接验证失败"
-        case "rppairing_connecting": return "正在连接外设"
-        case "rppairing_service_connected": return "外设服务已连接"
-        case "identification_accepted": return "外设识别成功"
-        case "authentication_succeeded": return "外设认证成功"
-        case "location_requested": return "系统请求外设定位"
-        case "location_link_acknowledged": return "外设通道已收到定位数据"
+        case "pairing_auto_imported": return L("已导入配对记录")
+        case "connection_verified": return L("设备连接已验证")
+        case "connection_check_failed": return L("设备连接验证失败")
+        case "rppairing_connecting": return L("正在连接外设")
+        case "rppairing_service_connected": return L("外设服务已连接")
+        case "identification_accepted": return L("外设识别成功")
+        case "authentication_succeeded": return L("外设认证成功")
+        case "location_requested": return L("系统请求外设定位")
+        case "location_link_acknowledged": return L("外设通道已收到定位数据")
         case "route_completed": return event.detail
-        case "reconnecting": return "正在重连外设"
-        case "stopped", "location_stopped": return "停止外设定位"
-        case "finished": return "外设会话结束"
-        case "error": return "外设连接失败"
+        case "reconnecting": return L("正在重连外设")
+        case "stopped", "location_stopped": return L("停止外设定位")
+        case "finished": return L("外设会话结束")
+        case "error": return L("外设连接失败")
         default: return event.name
         }
     }
@@ -341,7 +341,7 @@ struct LocationControls: View {
         guard parts.count == 2, let minutes = Int(parts[0]), let seconds = Int(parts[1]),
               (0...60).contains(minutes), (0...59).contains(seconds),
               (30...3_600).contains(minutes * 60 + seconds) else {
-            feedback.show("请输入 0:30 至 60:00 之间的配速。")
+            feedback.show(L("请输入 0:30 至 60:00 之间的配速。"))
             return
         }
         accessory.customPaceSeconds = minutes * 60 + seconds
@@ -382,14 +382,14 @@ private struct LiveSourceFlags: View {
             VStack(alignment: .leading, spacing: 4) {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        flag("虚拟", value: sample?.isSimulatedBySoftware)
-                        flag("外设", value: sample?.isProducedByAccessory)
+                        flag(L("虚拟"), value: sample?.isSimulatedBySoftware)
+                        flag(L("外设"), value: sample?.isProducedByAccessory)
                         status(sample)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
-                            flag("虚拟", value: sample?.isSimulatedBySoftware)
-                            flag("外设", value: sample?.isProducedByAccessory)
+                            flag(L("虚拟"), value: sample?.isSimulatedBySoftware)
+                            flag(L("外设"), value: sample?.isProducedByAccessory)
                         }
                         status(sample)
                     }
@@ -411,14 +411,14 @@ private struct LiveSourceFlags: View {
     private func status(_ sample: LiveLocationTelemetry?) -> some View {
         if sample == nil {
             let denied = monitor.authorizationStatus == .denied || monitor.authorizationStatus == .restricted
-            Text(denied ? "定位权限不足" : "等待最新定位")
+            Text(denied ? L("定位权限不足") : L("等待最新定位"))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
     }
 
     private func flag(_ title: String, value: Bool?) -> some View {
-        let text = value.map { $0 ? "true" : "false" } ?? "未知"
+        let text = value.map { $0 ? "true" : "false" } ?? L("未知")
         let tint = value.map { $0 ? RelocTheme.emerald : RelocTheme.crimson } ?? Color.secondary
         return Text("\(title) \(text)")
             .font(.caption.monospaced().weight(.semibold))
@@ -447,7 +447,7 @@ private struct AccessoryLocationRefreshGuide: View {
                 }
                 Section {
                     if floatingGuide.isSupported {
-                        Button(floatingGuide.isActive ? "关闭画中画提示" : "显示画中画提示", systemImage: "pip") {
+                        Button(floatingGuide.isActive ? L("关闭画中画提示") : L("显示画中画提示"), systemImage: "pip") {
                             floatingGuide.toggleLocationRefresh(monitor: monitor)
                         }
                     }

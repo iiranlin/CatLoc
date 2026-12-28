@@ -8,9 +8,9 @@ enum AccessoryRouteLoop: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
-        case .once: return "单次"
-        case .roundTrip: return "折返"
-        case .circuit: return "闭合循环"
+        case .once: return L("单次")
+        case .roundTrip: return L("折返")
+        case .circuit: return L("闭合循环")
         }
     }
 }

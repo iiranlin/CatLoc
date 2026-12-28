@@ -86,12 +86,12 @@ struct RoutePlannerSheet: View {
                             if options.distanceLimitKM == 0 {
                                 Text("目标里程 · 不限")
                             } else {
-                                Text("目标里程 · \(options.distanceLimitKM, format: .number) 公里")
+                                Text(String(format: L("目标里程 · %@ 公里"), (options.distanceLimitKM).formatted()))
                             }
                         }
                         if options.loop != .once {
                             Stepper(value: $options.lapLimit, in: 0...100) {
-                                Text(options.lapLimit == 0 ? "完成圈数 · 不限" : "完成圈数 · \(options.lapLimit) 圈")
+                                Text(options.lapLimit == 0 ? L("完成圈数 · 不限") : String(format: L("完成圈数 · %lld 圈"), options.lapLimit))
                             }
                         }
                     }

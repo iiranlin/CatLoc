@@ -26,8 +26,8 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
     private let isLocationRefresh: Bool
 
     private var stepIndex: Int = 1
-    private var headline: String = "准备设备配对…"
-    private var subtitle: String = "请保持本机网络回环已开启"
+    private var headline: String = L("准备设备配对…")
+    private var subtitle: String = L("请保持本机网络回环已开启")
     private var pin: String?
     private var outcome: Outcome = .inProgress
     private var deadline: Date = Date().addingTimeInterval(300)
@@ -51,8 +51,8 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
 
         self.deadline = deadline
         self.stepIndex = 1
-        self.headline = "准备本机配对服务…"
-        self.subtitle = "正在启动 Bonjour 配对广播"
+        self.headline = L("准备本机配对服务…")
+        self.subtitle = L("正在启动 Bonjour 配对广播")
         self.pin = nil
         self.outcome = .inProgress
         self.wantsAutoStart = true
@@ -66,7 +66,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
             togglePiP()
             return
         }
-        update(step: 1, headline: "请关闭系统定位服务", subtitle: "设置 → 隐私与安全性 → 定位服务")
+        update(step: 1, headline: L("请关闭系统定位服务"), subtitle: L("设置 → 隐私与安全性 → 定位服务"))
         wantsAutoStart = true
         authorizationObserver = monitor.$authorizationStatus.removeDuplicates().dropFirst().sink { [weak self] status in
             Task { @MainActor in
@@ -74,9 +74,9 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
                 switch status {
                 case .denied, .restricted:
                     self.deadline = .now.addingTimeInterval(7)
-                    self.update(step: 2, headline: "等待 7 秒", subtitle: "倒计时结束后重新开启定位服务")
+                    self.update(step: 2, headline: L("等待 7 秒"), subtitle: L("倒计时结束后重新开启定位服务"))
                 case .authorizedAlways, .authorizedWhenInUse:
-                    self.update(step: 3, headline: "返回 CatLoc 复测", subtitle: "检查外设来源是否变为 true")
+                    self.update(step: 3, headline: L("返回 CatLoc 复测"), subtitle: L("检查外设来源是否变为 true"))
                 default:
                     break
                 }
@@ -115,7 +115,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
     func finish(succeeded: Bool, message: String) {
         self.outcome = succeeded ? .succeeded : .failed
         self.stepIndex = succeeded ? 3 : self.stepIndex
-        self.headline = succeeded ? "配对成功 · 记录已保存" : "配对未完成"
+        self.headline = succeeded ? L("配对成功 · 记录已保存") : L("配对未完成")
         self.subtitle = message
         self.pin = nil
         self.wantsAutoStart = false
@@ -362,7 +362,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         let dotRect = CGRect(x: 24, y: 26, width: 12, height: 12)
         UIBezierPath(ovalIn: dotRect).fill()
 
-        let headerText = (isLocationRefresh ? "CatLoc · 刷新定位服务" : "CatLoc · 设备配对指引") as NSString
+        let headerText = (isLocationRefresh ? L("CatLoc · 刷新定位服务") : L("CatLoc · 设备配对指引")) as NSString
         headerText.draw(
             at: CGPoint(x: 46, y: 20),
             withAttributes: [
@@ -374,7 +374,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
         // Right countdown or step pill
         let remaining = max(0, Int(deadline.timeIntervalSinceNow.rounded(isLocationRefresh ? .up : .toNearestOrAwayFromZero)))
         if outcome == .inProgress {
-            let step = "步骤 \(stepIndex)/3"
+            let step = String(format: L("步骤 %lld/3"), stepIndex)
             let countdown = (isLocationRefresh && stepIndex != 2 ? step
                 : String(format: "%02d:%02d  %@", remaining / 60, remaining % 60, step)) as NSString
             let size = countdown.size(withAttributes: [
@@ -406,7 +406,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
                 withAttributes: pinAttrs
             )
 
-            let hint = "请在「系统设置」弹窗中输入以上 6 位配对码" as NSString
+            let hint = L("请在「系统设置」弹窗中输入以上 6 位配对码") as NSString
             let hintAttrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: 21, weight: .medium),
                 .foregroundColor: UIColor.white.withAlphaComponent(0.78),
@@ -421,7 +421,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
             paragraph.lineBreakMode = .byTruncatingTail
 
             let countdownFinished = isLocationRefresh && stepIndex == 2 && remaining == 0
-            ((countdownFinished ? "请重新开启定位服务" : headline) as NSString).draw(
+            ((countdownFinished ? L("请重新开启定位服务") : headline) as NSString).draw(
                 in: CGRect(x: 24, y: 76, width: rect.width - 48, height: 42),
                 withAttributes: [
                     .font: UIFont.systemFont(ofSize: 30, weight: .bold),
@@ -432,7 +432,7 @@ final class PairingPiPPresenter: NSObject, ObservableObject {
 
             let subPara = NSMutableParagraphStyle()
             subPara.lineSpacing = 4
-            ((countdownFinished ? "开启后返回 CatLoc 查看外设来源" : subtitle) as NSString).draw(
+            ((countdownFinished ? L("开启后返回 CatLoc 查看外设来源") : subtitle) as NSString).draw(
                 in: CGRect(x: 24, y: 126, width: rect.width - 48, height: 76),
                 withAttributes: [
                     .font: UIFont.systemFont(ofSize: 22, weight: .medium),

@@ -16,15 +16,15 @@ enum LocationEngineError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidIP: return "隧道 IP 地址无效，请检查设置。"
-        case .pairingRead: return "无法读取远程配对记录，请重新配对或导入 RPPairing 文件。"
-        case .tunnelCreate: return "请连接 wifi 或者开启飞行模式保持断网状态，始终不行请重启手机重试"
-        case .remoteServer: return "隧道已连接，但设备服务握手失败。"
-        case .simulationCreate: return "无法打开系统的开发者定位服务。"
-        case .locationSet: return "发送虚拟模式的坐标失败。"
-        case .locationClear: return "恢复系统定位失败。"
-        case .notActive: return "当前没有定位会话。"
-        case .requiresDevice: return "虚拟模式需要在真实 iPhone 上运行。"
+        case .invalidIP: return L("隧道 IP 地址无效，请检查设置。")
+        case .pairingRead: return L("无法读取远程配对记录，请重新配对或导入 RPPairing 文件。")
+        case .tunnelCreate: return L("请连接 wifi 或者开启飞行模式保持断网状态，始终不行请重启手机重试")
+        case .remoteServer: return L("隧道已连接，但设备服务握手失败。")
+        case .simulationCreate: return L("无法打开系统的开发者定位服务。")
+        case .locationSet: return L("发送虚拟模式的坐标失败。")
+        case .locationClear: return L("恢复系统定位失败。")
+        case .notActive: return L("当前没有定位会话。")
+        case .requiresDevice: return L("虚拟模式需要在真实 iPhone 上运行。")
         }
     }
 

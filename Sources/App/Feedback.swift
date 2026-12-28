@@ -3,9 +3,9 @@ import SwiftUI
 @MainActor
 final class CatLocFeedback: ObservableObject {
     struct Notice {
-        var title = "提示"
+        var title = L("提示")
         let message: String
-        var confirmLabel = "确定"
+        var confirmLabel = L("确定")
         var onConfirm: (() -> Void)?
     }
 
@@ -25,7 +25,7 @@ extension View {
     @MainActor
     func catLocAlert(_ feedback: CatLocFeedback, enabled: Bool = true) -> some View {
         alert(
-            feedback.notice?.title ?? "提示",
+            feedback.notice?.title ?? L("提示"),
             isPresented: Binding(
                 get: { enabled && feedback.notice != nil },
                 set: { if enabled && !$0 { feedback.notice = nil } }

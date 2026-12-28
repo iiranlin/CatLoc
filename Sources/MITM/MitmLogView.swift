@@ -3,7 +3,7 @@ import UIKit
 
 struct MitmLogView: View {
     @ObservedObject var coordinator: MitmSessionCoordinator
-    @State private var logText = "加载中…"
+    @State private var logText = L("加载中…")
     @State private var filterText = ""
     @State private var copied = false
 
@@ -45,6 +45,8 @@ struct MitmLogView: View {
                         }
                     }
                     .padding(14)
+                    // Log lines stay left-to-right inside an RTL interface.
+                    .environment(\.layoutDirection, .leftToRight)
                 }
                 .background(Color(.systemGroupedBackground))
             }
